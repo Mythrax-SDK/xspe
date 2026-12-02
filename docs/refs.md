@@ -353,7 +353,9 @@ code is never translated or copied. Cite the file and the commit.
   `Modules/cellFs.cpp` (`cellFsGetFreeSize`). cellGame's game data
   creation (src/sys/ps3/lv2/game.lisp): `Modules/cellGame.cpp`
   (`cellGameCreateGameData`, `cellGameContentPermit`), `Modules/cellGame.h`
-  (`CellGameSetInitParams`). The RSX programs (src/isa/rsx/vp.lisp, fp.lisp,
+  (`CellGameSetInitParams`). cellKb and cellMouse with nothing connected
+  (src/sys/ps3/lv2/kbmouse.lisp): `Modules/cellKb.cpp`, `cellKb.h`,
+  `Modules/cellMouse.cpp`, `cellMouse.h`, `Emu/Io/Keyboard.h`. The RSX programs (src/isa/rsx/vp.lisp, fp.lisp,
   src/isel/rsxspvt.lisp): the vertex program's word layout and opcodes
   (`rpcs3/Emu/RSX/Program/RSXVertexProgram.h`), its semantics, writeback and
   control flow (`VertexProgramDecompiler.cpp`,

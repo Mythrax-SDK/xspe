@@ -25,4 +25,24 @@ ok sticks centred, no pressure
 ok actuators
 ok actuators, no param
 ok last vtime
+ok kb read before init
+ok kb init 0
+ok kb init
+ok kb init twice
+ok kb info
+ok kb code type
+ok kb bad code type
+ok kb read mode
+ok kb bad port
+ok kb read: none
+ok kb clear: none
+ok kb end
+ok kb end twice
+ok mouse before init
+ok mouse init
+ok mouse info
+ok mouse data: none
+ok mouse data, no buffer
+ok mouse clear: none
+ok mouse init twice
 [exit 0]

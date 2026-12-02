@@ -19,6 +19,7 @@ list(APPEND XSPE_LISP
     ${CMAKE_CURRENT_LIST_DIR}/msgdlg.lisp
     ${CMAKE_CURRENT_LIST_DIR}/vidout.lisp
     ${CMAKE_CURRENT_LIST_DIR}/pad.lisp
+    ${CMAKE_CURRENT_LIST_DIR}/kbmouse.lisp
     ${CMAKE_CURRENT_LIST_DIR}/gcmsys.lisp
     ${CMAKE_CURRENT_LIST_DIR}/fs.lisp
     ${CMAKE_CURRENT_LIST_DIR}/fsdir.lisp
