@@ -1,0 +1,8 @@
+commands 13
+clears 2
+skipped 0
+masked half (8,8) 00000000
+masked half (31,31) 00000000
+other half (40,8) 00000000
+model: clears 1 draws 1, last draw count 6, attachment 0 write mask #xA
+[exit 0]

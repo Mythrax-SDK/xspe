@@ -9,7 +9,8 @@
 ;;;;             it is: the arrays are taken to hold clip coordinates
 ;;;;             location 3 (RSX array 3, the diffuse colour) goes to
 ;;;;             location 0 (the presenter feeds white when array 3 is off)
-;;;;   fragment  location 0 in, colour attachment 0 out
+;;;;   fragment  location 0 in, colour attachment 0 out; the masked clear's
+;;;;             (frame.lisp) to every attachment of its rendering, 1 to 4
 ;;;;
 ;;;; The words land in the arena, then in vkCreateShaderModule.
 
@@ -64,9 +65,9 @@
     (isa.spirv:spv-op m OpFunctionEnd))
   nil)
 
-(defun present-fragment-shader (m)
-  "the fragment shader: the interpolated colour to attachment 0"
-  (declare (type isa.spirv::spv-module m))
+(defun present-fragment-shader (m outputs)
+  "the fragment shader: the interpolated colour to colour attachments 0..OUTPUTS-1 (1 to 4)"
+  (declare (type isa.spirv::spv-module m) (type u8 outputs))
   (present-spv-clear m)
   (isa.spirv:spv-op m OpCapability 'Shader)
   (isa.spirv:spv-op m OpMemoryModel 'Logical 'GLSL450)
@@ -78,24 +79,38 @@
          (in (isa.spirv:spv-op m OpTypePointer :new 'Input v4))
          (out (isa.spirv:spv-op m OpTypePointer :new 'Output v4))
          (col (isa.spirv:spv-op-in m :types OpVariable in :new 'Input))
-         (target (isa.spirv:spv-op-in m :types OpVariable out :new 'Output)))
-    (isa.spirv:spv-op m OpEntryPoint 'Fragment main "main" col target)
+         (t0 (isa.spirv:spv-op-in m :types OpVariable out :new 'Output))
+         (t1 (if (> outputs 1) (isa.spirv:spv-op-in m :types OpVariable out :new 'Output) 0))
+         (t2 (if (> outputs 2) (isa.spirv:spv-op-in m :types OpVariable out :new 'Output) 0))
+         (t3 (if (> outputs 3) (isa.spirv:spv-op-in m :types OpVariable out :new 'Output) 0)))
+    (case outputs
+      (1 (isa.spirv:spv-op m OpEntryPoint 'Fragment main "main" col t0))
+      (2 (isa.spirv:spv-op m OpEntryPoint 'Fragment main "main" col t0 t1))
+      (3 (isa.spirv:spv-op m OpEntryPoint 'Fragment main "main" col t0 t1 t2))
+      (otherwise (isa.spirv:spv-op m OpEntryPoint 'Fragment main "main" col t0 t1 t2 t3)))
     (isa.spirv:spv-op m OpExecutionMode main 'OriginUpperLeft)
     (isa.spirv:spv-op m OpDecorate col 'Location 0)
-    (isa.spirv:spv-op m OpDecorate target 'Location 0)
+    (isa.spirv:spv-op m OpDecorate t0 'Location 0)
+    (when (> outputs 1) (isa.spirv:spv-op m OpDecorate t1 'Location 1))
+    (when (> outputs 2) (isa.spirv:spv-op m OpDecorate t2 'Location 2))
+    (when (> outputs 3) (isa.spirv:spv-op m OpDecorate t3 'Location 3))
     (isa.spirv:spv-op m OpFunction void main 'None fn)
     (isa.spirv:spv-op m OpLabel :new)
     (let ((c (isa.spirv:spv-op m OpLoad v4 :new col)))
-      (isa.spirv:spv-op m OpStore target c))
+      (isa.spirv:spv-op m OpStore t0 c)
+      (when (> outputs 1) (isa.spirv:spv-op m OpStore t1 c))
+      (when (> outputs 2) (isa.spirv:spv-op m OpStore t2 c))
+      (when (> outputs 3) (isa.spirv:spv-op m OpStore t3 c)))
     (isa.spirv:spv-op m OpReturn)
     (isa.spirv:spv-op m OpFunctionEnd))
   nil)
 
-(defun present-shader-module (a device fragment)
-  "the vertex (FRAGMENT 0) or fragment (1) shader as a module -> its handle, 0 on failure"
-  (declare (type vk-arena a) (type (unsigned-byte 64) device) (type (unsigned-byte 1) fragment))
+(defun present-shader-module (a device kind)
+  "the vertex shader (KIND 0), or the fragment shader to KIND colour attachments (1 to 4)
+   as a module -> its handle, 0 on failure"
+  (declare (type vk-arena a) (type (unsigned-byte 64) device) (type u8 kind))
   (let ((m *present-spv*) (words *present-spv-words*))
-    (if (= fragment 1) (present-fragment-shader m) (present-vertex-shader m))
+    (if (= kind 0) (present-vertex-shader m) (present-fragment-shader m (min kind 4)))
     (let ((n (isa.spirv:spv-finish m words #x00010000)))
       (if (= n 0)
           0

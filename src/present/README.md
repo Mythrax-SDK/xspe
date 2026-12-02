@@ -78,6 +78,7 @@ device (default: the first discrete GPU).
 | first event of a frame | `host-vkp-frame-begin`: a command buffer (the last frame waited for) |
 | clear, draw for other surfaces | end the rendering, a barrier, `vkCmdBeginRendering` to the surfaces' images (the planner's `:pass :restart`) |
 | clear | `vkCmdClearAttachments`, clamped to the rendering |
+| clear of some colour channels | a draw of the clear rectangle with that colour write mask (`present-clear-masked`) |
 | draw | pipeline (cached), dynamic state, vertex/index data, `vkCmdDraw[Indexed]` |
 | flip | end the rendering; `host-vkp-frame-end` shows the display buffer's image |
 
@@ -131,8 +132,15 @@ triangles.
 Counted in `pr-skipped`: a draw without a fragment program or whose
 programs fail to translate, arrays with no VkFormat (CMP), a zero viewport
 or scissor, surfaces with no format, more data than the upload buffer
-holds. A colour clear with a partial channel mask clears every channel
-(TODO: a masked clear is a draw).
+holds.
+
+A colour clear with a partial channel mask (the RSX's NV4097_CLEAR_SURFACE
+with some of R G B A) has no Vulkan command: `vk-op-plan` gives
+`clear-masked` to the presenter. `present-clear-masked` draws the clear
+rectangle as two triangles of the clear colour, through the placeholder
+vertex shader and a fragment shader that writes every attachment of the
+rendering. The pipeline's colour write mask is the clear's on its
+attachment and 0 on the others.
 
 ## The device layer (resolute vulkan: `present.c`; resolute sdl3)
 
@@ -192,6 +200,8 @@ names the words), bound at a dynamic offset.
 |---|---|
 | `present_trace` | `frame.lisp` (a clear of colour and depth/stencil, a red triangle, a green quad, a flip) against the reference device and the reference Vulkan (the `defvk` model): every device call and Vulkan command with its structs (golden output) |
 | `present_gpu` | the same lowered with the unix and vulkan resolutes, run offscreen on the real device: the counts and six pixels of the shown frame against `gpu.out`; the frame is left in `build/tests/present/present.ppm`. Skipped without a device |
+| `present_cleartrace` | `clearmask.lisp` (a clear, then a clear of green and alpha on the left half) against the reference device and model: the first clear is `vkCmdClearAttachments`, the second a draw of 6 vertices whose attachment 0 writes only green and alpha |
+| `present_cleargpu` | the same on the real device: the left half keeps the first clear's red and blue (`20338011` against `204080FF`). Skipped without a device |
 | `present_sdl3` | the device layer with the window and the sdl3 resolute compile |
 | `present_raster` | 3000 random PS1 GP0 commands (every polygon, line and rectangle flag, the drawing environment, fills, copies, transfers) through the PS1 GPU, each primitive also drawn by `raster.lisp` on the real device; at 7 checkpoints all of VRAM read back and compared with the reference rasterizer's (`raster.out`). Skipped without a device |
 
