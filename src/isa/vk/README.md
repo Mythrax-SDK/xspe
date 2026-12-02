@@ -25,7 +25,7 @@ effect on the same state.
 | `defvk.lisp` | `defvk`, the reference model, the canonical and Vulkan enumeration maps, dynamic-state bits |
 | `sem.lisp` | Command semantics: dynamic state, binds, rendering, draws, clears |
 | `pipe.lisp` | The state a pipeline bakes in (`vkCreateGraphicsPipelines`), and binding it |
-| `cost.lisp` | Cost classes, the cost hook, and `vk-state-change-plan` |
+| `cost.lisp` | Cost classes, the cost hook, `vk-state-change-plan`, and `vk-op-plan` (an operation to its command) |
 | `host.lisp` | Commands as `defhost`s for the `vulkan` resolute, and the reference trace |
 | `emit.lisp` | The run-time emitter (static subset): canonical state to structs and calls |
 | `gen/formats.lisp`, `format.lisp` | The registry's format descriptions as core texel formats; every guest format lowered per use by derivation ([docs/texfmt.md](../../../docs/texfmt.md)) |
@@ -198,6 +198,18 @@ dynamic states of the bound pipeline, it returns the cheapest commands
 that make the change. If a baked field is not covered, it returns a
 pipeline `:switch` instead, or a `:create` when no cached pipeline has the
 new state.
+
+`(vk-op-plan op :param value ...)` does the same for an operation of the
+graphics machine (docs/gfx.md, "The machine"). It returns the cheapest
+command whose semantics calls the operation, with parameter values that
+agree with those given. If no command makes the operation, it returns
+`:host :presenter`. `(vk-op-commands op)` lists every such command and the
+parameters each one fixes.
+
+```lisp
+(vk-op-plan 'draw :kind (gfx-code draw-kind indexed))
+;; => (:OP DRAW :COMMAND "vkCmdDrawIndexed" :COST 4 :FIXES (:KIND 1))
+```
 
 ```lisp
 (vk-state-change-plan '((depth test) (raster cull-mode))

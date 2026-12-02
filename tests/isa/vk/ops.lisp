@@ -1,0 +1,27 @@
+;; the graphics machine (src/core/gfx.lisp): its registers, its operations,
+;; and the Vulkan commands matched to each (VK-OP-PLAN)
+
+(in-package :isa.vk)
+
+(setq *print-pretty* nil)
+(let ((m (find-gpu 'gfx)) (files (find-regs 'gfx)))
+  (format t "machine ~(~A~): state ~(~A~), ~D registers~%" (gpu-name m) (gpu-state m) (length files))
+  (dolist (r '(primitive-topology viewport-x viewport-count depth-test draw-count flip-address))
+    (let ((f (regs-file 'gfx r)))
+      (format t "  ~(~A~) count ~A width ~D (~A)~%" (rf-name f) (rf-count f) (rf-width f) (rf-doc f)))))
+(defun names (x)
+  "X with every symbol as its name, so the output does not depend on packages"
+  (cond ((symbolp x) (if (or (null x) (keywordp x)) x (string-downcase (symbol-name x))))
+        ((consp x) (cons (names (car x)) (names (cdr x))))
+        (t x)))
+(dolist (op *gfx-ops*)
+  (format t "~A ~A: writes ~A~%  made by ~S~%" (names (gop-name op)) (names (mapcar #'first (gop-params op)))
+          (names (gop-writes op)) (vk-op-commands (gop-name op))))
+(dolist (q (list (list 'draw :kind (gfx-code draw-kind direct) :vertex-offset 0)
+                 (list 'draw :kind (gfx-code draw-kind indexed))
+                 (list 'draw :kind (gfx-code draw-kind direct) :vertex-offset 5)
+                 (list 'draw-indirect :kind (gfx-code draw-kind indexed-indirect))
+                 (list 'clear :aspects 1)
+                 (list 'clear-masked :mask 7)
+                 (list 'flip)))
+  (format t "~(~S~) -> ~S~%" q (apply #'vk-op-plan q)))

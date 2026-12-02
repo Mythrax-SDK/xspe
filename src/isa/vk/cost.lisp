@@ -142,3 +142,57 @@
                    (if pass (+ (vk-cost "vkCmdEndRendering") (vk-cost "vkCmdBeginRendering")) 0))
           :commands commands-out :pipeline pipeline :pass pass
           :shader-key (nreverse shader-key) :data (nreverse data))))
+
+;;; ---- operations ------------------------------------------------------------------------------------
+;;;
+;;; The graphics machine's operations (DEFGFXOP: draw, clear, flip...) are
+;;; matched to the commands whose DEFVK calls them: vkCmdDraw is
+;;; (gfx-draw gfx direct vertex-count instance-count first-vertex 0
+;;; first-instance), so it makes a draw whose kind is direct and whose
+;;; vertex offset is 0, the rest given by its parameters. VK-OP-PLAN picks
+;;; the cheapest command that makes a given operation; an operation no
+;;; command makes (flip) is the presenter's own, at run time.
+
+(defun vk-op-constant (form)
+  "FORM's value when it is a constant (a number, a GFX-CODE), else :free"
+  (cond ((numberp form) form)
+        ((and (consp form) (eq (car form) 'gfx-code)) (gfx-enum-code (second form) (third form)))
+        (t :free)))
+
+(defun vk-op-calls (op body)
+  "the calls of operation OP in BODY: each its argument forms (the state's left out)"
+  (let ((fn (gop-fn op)) (out nil))
+    (labels ((walk (x)
+               (when (consp x)
+                 (when (eq (car x) fn) (push (cddr x) out))
+                 (mapc #'walk x))))
+      (walk body))
+    (nreverse out)))
+
+(defun vk-op-commands (name)
+  "the commands that make operation NAME: ((command (param value ...)) ...), each call of the
+   operation in a command's DEFVK, with the parameters it fixes (constants) and their values"
+  (let ((op (gfx-op name)) (out nil))
+    (dolist (c *vk-command-list* (nreverse out))
+      (when (vkc-sem c)
+        (dolist (args (vk-op-calls op (getf (vkc-sem c) :body)))
+          (push (list (vkc-name c)
+                      (loop for p in (gop-params op) for a in args
+                            for v = (vk-op-constant a)
+                            unless (eq v :free) append (list (intern (symbol-name (first p)) :keyword) v)))
+                out))))))
+
+(defun vk-op-plan (name &rest values)
+  "the cheapest command that makes operation NAME with the parameter VALUES given
+   (:param value ...): one that fixes none of them otherwise. -> (:op name :command c
+   :cost n :fixes (...)), or (:op name :command nil :host :presenter) when no command
+   makes it: the presenter's run time does"
+  (let ((best nil))
+    (dolist (m (vk-op-commands name))
+      (when (loop for (k v) on values by #'cddr
+                  always (let ((fixed (getf (second m) k :free))) (or (eq fixed :free) (eql fixed v))))
+        (when (or (null best) (< (vk-cost (first m)) (vk-cost (first best))))
+          (setq best m))))
+    (if best
+        (list :op name :command (first best) :cost (vk-cost (first best)) :fixes (second best))
+        (list :op name :command nil :host :presenter))))

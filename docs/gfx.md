@@ -18,7 +18,7 @@ have it.
 (setf (gs immediate 2 color) c)       ; element 2 of an indexed group
 (gs scissor count)                    ; the element count of a counted group
 (gfx-code combine-color destination)  ; a canonical enumerant
-(gfx-draw gfx kind count 1 0 0 0)     ; an event: a draw of the current state
+(gfx-draw gfx kind count 1 0 0 0)     ; an operation: a draw of the current state
 ```
 
 A group is either *baked* (a pipeline holds it: `:part` says which part of
@@ -29,6 +29,24 @@ function is set by a dynamic-state command or a pipeline; one it does not
 have (the combine equation, the mask bit, dithering, fog, the alpha test)
 is a key of the presenter's own shaders: `src/isa/vk/cost.lisp`'s planner
 says so for every field (`:shader-key`).
+
+## The machine
+
+The graphics state is a machine, declared the way an ISA is:
+
+- `(defgpu gfx :state gfx)` names it and its state type.
+- Every field of the state is a register of `defregs`. `(find-regs 'gfx)` lists them: file `group-field`, with the group's element count when the group is indexed, and the width of its type (an enumeration's code is 8 bits; an f32 register holds a single-float).
+- Its operations are `defgfxop`s, each a function `gfx-<op>` of the state whose body is its meaning:
+
+| Operation | Meaning |
+|---|---|
+| `draw kind count instances first vertex-offset first-instance` | a draw of the current state (kind `direct` or `indexed`) |
+| `draw-indirect kind buffer offset draw-count stride` | draws whose parameters are in a buffer |
+| `clear aspects attachment r g b a depth stencil x y width height` | a clear of a rectangle of the targets |
+| `clear-masked ... mask ...` | a clear of the colour channels in `mask` only |
+| `flip buffer address width height pitch format` | an image in guest memory shown: a display buffer |
+
+A guest front calls the operations: the RSX's draw, clear and flip methods, the PS1 GPU's and the GS's primitives. A host command whose `defvk` calls one makes that operation, with the parameters its call fixes. `vkCmdDraw` is a `draw` of kind `direct` and vertex offset 0. `vkCmdDrawIndexed` is one of kind `indexed`. `vkCmdClearAttachments` and `vkCmdBeginRendering` (a load op) make a `clear`. `(vk-op-plan 'draw :kind k ...)` in `src/isa/vk/cost.lisp` picks the cheapest such command. An operation that no command makes (`flip`, `clear-masked`) is the presenter's own, at run time.
 
 ## The model
 

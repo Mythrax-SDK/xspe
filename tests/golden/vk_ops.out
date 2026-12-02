@@ -1,0 +1,25 @@
+machine gfx: state gfx, 231 registers
+  primitive-topology count NIL width 8 (primitive topology)
+  viewport-x count 16 width 32 (viewport x)
+  viewport-count count NIL width 8 (viewport count)
+  depth-test count NIL width 1 (depth test)
+  draw-count count NIL width 32 (draw count)
+  flip-address count NIL width 64 (flip address)
+draw (kind count instances first vertex-offset first-instance): writes ((draw kind) (draw count) (draw instances) (draw first) (draw vertex-offset) (draw first-instance) (draw serial))
+  made by (("vkCmdDrawIndexed" (:KIND 1)) ("vkCmdDraw" (:KIND 0 :VERTEX-OFFSET 0)))
+draw-indirect (kind buffer offset draw-count stride): writes ((draw kind) (draw buffer) (draw offset) (draw draw-count) (draw stride) (draw serial))
+  made by (("vkCmdDrawIndexedIndirect" (:KIND 3)) ("vkCmdDrawIndirect" (:KIND 2)))
+clear (aspects attachment r g b a depth stencil x y width height): writes ((clear aspects) (clear attachment) (clear r) (clear g) (clear b) (clear a) (clear depth) (clear stencil) (clear x) (clear y) (clear width) (clear height) (clear write-mask) (clear serial))
+  made by (("vkCmdBeginRendering" (:ASPECTS 1 :DEPTH 0.0 :STENCIL 0)) ("vkCmdBeginRendering" (:ATTACHMENT 0 :R 0.0 :G 0.0 :B 0.0 :A 0.0)) ("vkCmdClearAttachments" NIL))
+clear-masked (aspects attachment mask r g b a depth stencil x y width height): writes ((clear aspects) (clear attachment) (clear r) (clear g) (clear b) (clear a) (clear depth) (clear stencil) (clear x) (clear y) (clear width) (clear height) (clear write-mask) (clear serial))
+  made by NIL
+flip (buffer address width height pitch format): writes ((flip buffer) (flip address) (flip width) (flip height) (flip pitch) (flip format) (flip serial))
+  made by NIL
+(draw :kind 0 :vertex-offset 0) -> (:OP DRAW :COMMAND "vkCmdDraw" :COST 4 :FIXES (:KIND 0 :VERTEX-OFFSET 0))
+(draw :kind 1) -> (:OP DRAW :COMMAND "vkCmdDrawIndexed" :COST 4 :FIXES (:KIND 1))
+(draw :kind 0 :vertex-offset 5) -> (:OP DRAW :COMMAND NIL :HOST :PRESENTER)
+(draw-indirect :kind 3) -> (:OP DRAW-INDIRECT :COMMAND "vkCmdDrawIndexedIndirect" :COST 4 :FIXES (:KIND 3))
+(clear :aspects 1) -> (:OP CLEAR :COMMAND "vkCmdClearAttachments" :COST 4 :FIXES NIL)
+(clear-masked :mask 7) -> (:OP CLEAR-MASKED :COMMAND NIL :HOST :PRESENTER)
+(flip) -> (:OP FLIP :COMMAND NIL :HOST :PRESENTER)
+[exit 0]
