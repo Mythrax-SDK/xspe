@@ -49,9 +49,14 @@
             (,r (logand ,immr ,levels))
             (,esize (ash 1 ,len))
             (,elem ,(if (eq which :w)
-                        ;; ROR(Ones(S + 1), R) at esize bits
+                        ;; ROR(Ones(S + 1), R) at esize bits: the bits from R up
+                        ;; come down and the R low ones go to the top. Only
+                        ;; those R bits are shifted left, so no value passes
+                        ;; esize bits: all of Ones(64) shifted by 64 (S 63,
+                        ;; R 0: LSL, LSR and ASR by 0) is past what lowered
+                        ;; code computes in, and trapped there
                         `(let ((o (ones (+ ,s 1))))
-                           (logand (logior (ash o (- ,r)) (ash o (- ,esize ,r))) (ones ,esize)))
+                           (logior (ash o (- ,r)) (ash (logand o (ones ,r)) (- ,esize ,r))))
                         `(ones (+ (logand (- ,s ,r) (- ,esize 1)) 1)))))
        (replicate ,w ,elem ,esize))))
 (defmacro logic-imm (w n imms immr) `(bit-mask ,w ,n ,imms ,immr :w))

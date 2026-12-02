@@ -25,10 +25,14 @@
 
 ;;; ---- SDIV, UDIV ([a64.sail] execute_aarch64_instrs_integer_arithmetic_div) -------
 ;; the quotient rounded toward zero; a divisor of 0 gives 0; INT_MIN / -1 is
-;; INT_MIN (the exact 2^(W-1) wrapped to the width)
+;; INT_MIN (the exact 2^(W-1) wrapped to the width). A divisor of -1 negates
+;; at the width, so the quotient 2^63 is never formed: lowered code divides
+;; in signed 64 bits, where it does not fit, and trapped on it
 (defa64w sdiv (w)
   (let ((d (sext w (xreg rm w))))
-    (set-x rd w (if (= d 0) 0 (wrap w (truncate (sext w (xreg rn w)) d))))))
+    (set-x rd w (cond ((= d 0) 0)
+                      ((= d -1) (wrap w (- (xreg rn w))))
+                      (t (wrap w (truncate (sext w (xreg rn w)) d)))))))
 (defa64w udiv (w)
   (let ((d (xreg rm w)))
     (set-x rd w (if (= d 0) 0 (truncate (xreg rn w) d)))))

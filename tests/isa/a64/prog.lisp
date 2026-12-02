@@ -57,6 +57,14 @@
          #x1AC60CA4    ; sdiv w4, w5, w6
          #x9AC90907    ; udiv x7, x8, x9
          #x1ACC096A    ; udiv w10, w11, w12
+         ;; values that lowered code computes in fixed widths: the quotient
+         ;; 2^63 of INT_MIN / -1, and a bitfield whose mask is all 64 ones
+         #xD2F0001B    ; movz x27, #0x8000, lsl #48
+         #x9280001C    ; movn x28, #0
+         #x9ADC0F7D    ; sdiv x29, x27, x28
+         #xD340FDE0    ; lsl x0, x15, #0
+         #x9340FE28    ; asr x8, x17, #0
+         #xB340FEB3    ; bfxil x19, x21, #0, #64
          #xD28000A1    ; movz x1, #5
          #xD2800002    ; movz x2, #0
          #x8B010042    ; add x2, x2, x1
@@ -67,7 +75,7 @@
          #xD65F03C0    ; ret
          #x10000003)   ; adr x3, #0
    'vector))
-(declaim (type (simple-array (unsigned-byte 32) (59)) *prog*))
+(declaim (type (simple-array (unsigned-byte 32) (65)) *prog*))
 (defvar *cpu* (make-a64))
 (declaim (type a64 *cpu*))
 
