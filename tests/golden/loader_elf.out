@@ -26,13 +26,13 @@ ok stack
 ok r13
 ok lr
 hle: unknown NID sysPrxForUser 0x12345678
-run: 21 instructions, stop 3 at pc 00010214 insn 0400017B lr 00010214
+run: 21 instructions, stop 3 at pc 00010214 insn 0400017F lr 00010214
 ok unknown NID stops
 hle: unknown NID ? 0xDEADBEEF
-run: 9 instructions, stop 3 at pc 00010218 insn 0400017C lr 00010218
+run: 9 instructions, stop 3 at pc 00010218 insn 04000180 lr 00010218
 ok unknown library stops
 process exit 5
-run: 13 instructions, stop 6 at pc 0001022C insn 04000003 lr 0001022C
+run: 13 instructions, stop 6 at pc 0001022C insn 04000007 lr 0001022C
 ok exit
 ok strlen result
 ok tls image

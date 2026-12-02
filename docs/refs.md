@@ -343,7 +343,11 @@ code is never translated or copied. Cite the file and the commit.
   Used for: the PS3 key tables (src/sys/ps3/loader/keys.lisp), the disc
   region table and its crypto (`rpcs3/Loader/ISO.cpp`), the Cell `fres` /
   `frsqrte` estimate tables, RSX method and format numbers, LV2 syscall
-  numbers and error codes. The RSX programs (src/isa/rsx/vp.lisp, fp.lisp,
+  numbers and error codes. LV2's mmapper (src/sys/ps3/lv2/mmapper.lisp): the
+  checks and error codes of syscalls 329-337 (`rpcs3/Emu/Cell/lv2/sys_mmapper.cpp`),
+  where areas are searched (`rpcs3/Emu/Memory/vm.cpp`, `_find_map`), the
+  IPC key rules (`lv2/sys_sync.h`, `lv2_obj::create`), sysPrxForUser's
+  wrappers (`Modules/sys_mmapper_.cpp`). The RSX programs (src/isa/rsx/vp.lisp, fp.lisp,
   src/isel/rsxspvt.lisp): the vertex program's word layout and opcodes
   (`rpcs3/Emu/RSX/Program/RSXVertexProgram.h`), its semantics, writeback and
   control flow (`VertexProgramDecompiler.cpp`,

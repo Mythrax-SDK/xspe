@@ -60,6 +60,14 @@
   (total-user-memory u32)
   (available-user-memory u32))
 
+;; the bytes of user memory the mmapper's memory objects hold (mmapper.lisp)
+(declaim (type (unsigned-byte 32) *mm-used*))
+(defparameter *mm-used* 0)
+
+(defun user-memory-free ()
+  "the bytes of user memory neither sys_memory_allocate nor the mmapper holds"
+  (- (arena-size *user-arena*) (arena-used-bytes *user-arena*) *mm-used*))
+
 (deflv2 348 "sys_memory_allocate" ((size u64) (flags u64) (alloc-addr u32))
   (let ((align (cond ((or (= flags 0) (= flags sys_memory_page_size_1m)) #x100000)
                      ((= flags sys_memory_page_size_64k) #x10000)
@@ -67,7 +75,7 @@
     (cond ((= size 0) cell_ealign)
           ((= align 0) cell_einval)
           ((/= (mod size align) 0) cell_ealign)
-          ((> size (- (arena-size *user-arena*) (arena-used-bytes *user-arena*))) cell_enomem)
+          ((> size (user-memory-free)) cell_enomem)
           ((= alloc-addr 0) cell_efault)
           (t (let ((a (arena-alloc *user-arena* size align)))
                (cond ((= a 0) cell_enomem)
@@ -81,14 +89,12 @@
       cell_efault
       (progn
         (guest-set sys-memory-info total-user-memory mem-info (arena-size *user-arena*))
-        (guest-set sys-memory-info available-user-memory mem-info
-                   (- (arena-size *user-arena*) (arena-used-bytes *user-arena*)))
+        (guest-set sys-memory-info available-user-memory mem-info (user-memory-free))
         cell_ok)))
 
 (deflv2-todo
   (324 "sys_memory_container_create")
   (325 "sys_memory_container_destroy")
-  (330 "sys_mmapper_allocate_address")
   (350 "sys_memory_allocate_from_container")
   (351 "sys_memory_get_page_attribute")
   (353 "sys_memory_get_user_memory_stat"))

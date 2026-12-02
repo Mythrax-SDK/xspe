@@ -1,0 +1,56 @@
+ok area
+ok area 2, 64K pages, alignment 0
+ok area 512M at 512M
+ok area 4
+ok address space full
+ok size not 256M
+ok page size
+ok SPU fault notice without an SPU right
+ok alignment
+ok free area
+ok free area twice
+ok free inside an area
+ok allocate
+ok user memory taken
+ok allocate 1M pages, odd size
+ok allocate 64K pages
+ok allocate 0
+ok allocate 4K pages
+ok allocate past the user memory
+ok two memory objects
+ok map
+ok fresh memory is zero
+ok map 64K pages in a 1M area
+ok map 64K pages in a 64K area
+mmapper: memory 08000002 is mapped at 80010000; a second mapping at 80020000 is refused (CELL_EBUSY): aliasing is not modelled
+ok map twice (said)
+ok free mapped
+ok free area in use
+ok unmap inside
+ok unmap
+ok unmap twice
+ok map past the area
+ok map outside an area
+ok map off a page
+ok map no object
+ok search and map
+ok contents kept
+ok map elsewhere
+ok contents moved
+mmapper: memory 08000001 is mapped at 50100000; a second mapping in the area at 50000000 is refused (CELL_EBUSY): aliasing is not modelled
+ok search and map, mapped (said)
+ok map over another
+ok search past another
+ok search and map 64K
+ok search not from an area's start
+ok free
+ok free twice
+ok key, newly created
+ok key held
+ok key held, another size
+ok key, find only
+ok allocate_memory
+ok map_memory
+ok unmap_memory
+ok free_memory
+[exit 0]
