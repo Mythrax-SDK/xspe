@@ -182,6 +182,7 @@ int32_t CTIL_N(host_disc_key)(uint32_t ea)
 {
 	const char *k = getenv(CTIL_ENV("DISC_KEY")), *dir = getenv(CTIL_ENV("KEYS_DIR"));
 	char hex[33], path[8192], image[4096], *base, *dot;
+	int n;
 	if (k && *k)
 		return put_hex_key(k, ea) == 0 || (read_key_file(k, hex) == 0 && put_hex_key(hex, ea) == 0) ? 0 : -1;
 	if (!last_opened[0])
@@ -196,9 +197,12 @@ int32_t CTIL_N(host_disc_key)(uint32_t ea)
 	if (dot)
 		*dot = 0;
 	if (dir && *dir)
-		snprintf(path, sizeof path, "%s/%s.dkey", dir, base);
+		n = snprintf(path, sizeof path, "%s/%s.dkey", dir, base);
 	else
-		snprintf(path, sizeof path, "%s/keys/%s.dkey", base == image ? "." : image, base);
+		n = snprintf(path, sizeof path, "%s/keys/%s.dkey", base == image ? "." : image, base);
+	/* a path cut short would name another file: no key, not that file's */
+	if (n < 0 || (size_t)n >= sizeof path)
+		return -1;
 	return read_key_file(path, hex) == 0 && put_hex_key(hex, ea) == 0 ? 0 : -1;
 }
 
@@ -743,11 +747,13 @@ int32_t CTIL_N(host_fs_dirent)(uint32_t path, uint32_t len, uint32_t index, uint
 	qsort(names, n, sizeof *names, fs_name_cmp);
 	if (index < n) {
 		size_t k = strlen(names[index]);
+		int m;
 		if (k > max)
 			k = max;
 		memcpy(CTIL_N(mem) + name, names[index], k);
-		snprintf(q, sizeof q, "%s/%s", p, names[index]);
-		r = (int32_t)k + (stat(q, &st) == 0 && S_ISDIR(st.st_mode) ? 0x10000 : 0);
+		/* a path cut short would name another entry: not asked about */
+		m = snprintf(q, sizeof q, "%s/%s", p, names[index]);
+		r = (int32_t)k + (m >= 0 && (size_t)m < sizeof q && stat(q, &st) == 0 && S_ISDIR(st.st_mode) ? 0x10000 : 0);
 	}
 	for (i = 0; i < n; i++)
 		free(names[i]);
