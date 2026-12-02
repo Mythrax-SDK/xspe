@@ -6,8 +6,9 @@
 ;;;; (src/isel/rsxvk*.lisp, loaded when the build's GPUs include the RSX):
 ;;;;
 ;;;;   rsxvk.lisp    draws: the RSX's arrays and indices in guest memory
-;;;;                 (quads as triangles, the restart index), the pipeline
-;;;;                 state with the translated programs, the dynamic state;
+;;;;                 (topologies Vulkan lacks as the core rewrites them, the
+;;;;                 restart index), the pipeline state with the translated
+;;;;                 programs, the dynamic state;
 ;;;;                 flips: the display buffer's image shown
 ;;;;   rsxvkpg.lisp  the RSX's programs as shader modules (src/isel/rsxspvt.lisp)
 ;;;;   rsxvksf.lisp  surfaces and guest memory: write-back, CPU-drawn buffers
@@ -52,14 +53,11 @@
 ;;; ---- draws ---------------------------------------------------------------------------------------
 
 (defun present-topology (topology)
-  "the Vulkan topology (a canonical code) a draw of TOPOLOGY becomes; #xFF: not drawn"
+  "the Vulkan topology (a canonical code) a draw of TOPOLOGY is drawn as: its own, or its
+   rewrite (DEFGFXREWRITE, src/core/gfx.lisp); #xFF: not drawn"
   (declare (type u8 topology))
-  (cond ((= topology (gfx-code topology quad-list)) (gfx-code topology triangle-list))
-        ((= topology (gfx-code topology quad-strip)) (gfx-code topology triangle-strip))
-        ((= topology (gfx-code topology polygon)) (gfx-code topology triangle-fan))
-        ((= topology (gfx-code topology line-loop)) (gfx-code topology line-strip)) ; TODO: the closing line
-        ((> topology (gfx-code topology triangle-fan)) #xFF)
-        (t topology)))
+  (let ((h (gfx-rewrite-topology topology)))
+    (if (> h (gfx-code topology triangle-fan)) #xFF h)))
 
 (defun present-guest-index (rsx k)
   "index K of the RSX's index array (big-endian u16 or u32), with the restart index as #xFFFFFFFF"
@@ -73,53 +71,32 @@
         #xFFFFFFFF
         i)))
 
-(defun present-upload-indices (p rsx count first quads)
-  "the draw's COUNT indices from FIRST in guest memory into the upload buffer
-   as u32, the restart index as all ones, quads as two triangles -> the
-   largest index, or #xFFFFFFFF when there is no room"
-  (declare (type present p) (type rsx rsx) (type u32 count first) (type u1 quads))
-  (let* ((n (if (= quads 1) (* 6 (floor count 4)) count))
-         (at (present-align p))
-         (largest 0))
-    (declare (type u32 largest))
+(defun present-upload-indices (p rsx topology indexed count first)
+  "the list a draw of COUNT vertices of TOPOLOGY from FIRST is drawn over
+   (GFX-REWRITE-SOURCE), as u32 indices in the upload buffer: the guest's
+   (INDEXED 1: its index array, the restart index as all ones) or the
+   vertices' numbers -> the largest index, or #xFFFFFFFF when there is no room"
+  (declare (type present p) (type rsx rsx) (type u8 topology) (type u1 indexed) (type u32 count first))
+  (let ((n (gfx-rewrite-count topology count)) (at (present-align p)) (largest 0))
+    (declare (type u32 n largest))
     (when (> (+ at (* 4 n)) (pr-upload-size p))
       (return-from present-upload-indices #xFFFFFFFF))
-    (dotimes (k count)
-      (let ((i (present-guest-index rsx (+ first k))))
+    (dotimes (h n)
+      (let* ((k (+ first (gfx-rewrite-source topology h count)))
+             (i (if (= indexed 1) (present-guest-index rsx k) k)))
         (unless (= i #xFFFFFFFF)
           (setq largest (max largest i)))
-        (if (= quads 1)
-            ;; quad q (vertices a b c d) is triangles a b c and a c d
-            (let ((o (+ at (* 24 (floor k 4)))))
-              (when (< k (* 4 (floor count 4)))
-                (case (mod k 4)
-                  (0 (host-vkp-put32 o i) (host-vkp-put32 (+ o 12) i))
-                  (1 (host-vkp-put32 (+ o 4) i))
-                  (2 (host-vkp-put32 (+ o 8) i) (host-vkp-put32 (+ o 16) i))
-                  (otherwise (host-vkp-put32 (+ o 20) i)))))
-            (host-vkp-put32 (+ at (* 4 k)) i))))
+        (host-vkp-put32 (+ at (* 4 h)) i)))
     (setf (pr-upload p) (+ at (* 4 n)))
     largest))
-
-(defun present-quad-indices (p count first)
-  "indices that draw COUNT vertices from FIRST as quads, two triangles each -> 0, or 1 when there is no room"
-  (declare (type present p) (type u32 count first))
-  (let ((at (present-align p)) (quads (floor count 4)))
-    (when (> (+ at (* 24 quads)) (pr-upload-size p))
-      (return-from present-quad-indices 1))
-    (dotimes (q quads)
-      (let ((v (+ first (* 4 q))) (o (+ at (* 24 q))))
-        (host-vkp-put32 o v) (host-vkp-put32 (+ o 4) (+ v 1)) (host-vkp-put32 (+ o 8) (+ v 2))
-        (host-vkp-put32 (+ o 12) v) (host-vkp-put32 (+ o 16) (+ v 2)) (host-vkp-put32 (+ o 20) (+ v 3))))
-    (setf (pr-upload p) (+ at (* 24 quads)))
-    0))
 
 (defun present-draw (p rsx)
   (declare (type present p) (type rsx rsx))
   (present-frame p)
   (let* ((g (rsx-gfx rsx)) (pg *present-gfx*) (a *present-arena*) (cb (pr-cb p))
-         (topology (present-topology (gfx-ref g primitive topology)))
-         (quads (if (= (gfx-ref g primitive topology) (gfx-code topology quad-list)) 1 0))
+         (guest (gfx-ref g primitive topology))
+         (topology (present-topology guest))
+         (listed (gfx-rewrite-indexed guest))               ; drawn over a list of its vertices
          (indexed (= (gfx-ref g draw kind) (gfx-code draw-kind indexed)))
          (count (gfx-ref g draw count)) (first (gfx-ref g draw first))
          (vertex-offset (max 0 (gfx-ref g draw vertex-offset)))
@@ -135,19 +112,16 @@
               (<= (gfx-ref g viewport 0 width) 0.0) (= (gfx-ref g viewport 0 height) 0.0)
               (= (gfx-ref g scissor 0 width) 0) (= (gfx-ref g scissor 0 height) 0))
       (return-from present-draw (present-skip p 1)))
-    ;; indices: the guest's, converted; or quads' made up
-    (cond (indexed
-           (setq indices (present-align p))
-           (let ((largest (present-upload-indices p rsx count first quads)))
-             (when (= largest #xFFFFFFFF)
-               (return-from present-draw (present-skip p 2)))
-             (setq last (+ largest vertex-offset)
-                   index-count (if (= quads 1) (* 6 (floor count 4)) count))))
-          ((= quads 1)
-           (setq indices (present-align p) index-count (* 6 (floor count 4)) last (+ first count -1))
-           (unless (= (present-quad-indices p count first) 0)
-             (return-from present-draw (present-skip p 2))))
-          (t (setq last (+ first count -1))))
+    ;; indices: the guest's, converted, or the list a rewritten topology is drawn over
+    (if (or indexed (= listed 1))
+        (progn
+          (setq indices (present-align p))
+          (let ((largest (present-upload-indices p rsx guest (if indexed 1 0) count first)))
+            (when (= largest #xFFFFFFFF)
+              (return-from present-draw (present-skip p 2)))
+            (setq last (+ largest (if indexed vertex-offset 0))
+                  index-count (gfx-rewrite-count guest count))))
+        (setq last (+ first count -1)))
     ;; the pipeline state: the RSX's, with the translated programs and their inputs
     (present-copy-gfx pg g)
     (progn
@@ -193,7 +167,7 @@
       ;; vertex buffers, and the textures the programs sample
       (present-bind-vertex-buffers p)
       (present-bind-textures p rsx (present-program-texture-mask p))
-      (if (or indexed (= quads 1))
+      (if (or indexed (= listed 1))
           (progn
             (vk-emit-index-buffer a cb (pr-upload-buffer p) indices (gfx-code index-type uint32))
             (vk-emit-draw-indexed a cb index-count 1 0 (if indexed vertex-offset 0) 0))

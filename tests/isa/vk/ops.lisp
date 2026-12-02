@@ -25,3 +25,9 @@
                  (list 'clear-masked :mask 7)
                  (list 'flip)))
   (format t "~(~S~) -> ~S~%" q (apply #'vk-op-plan q)))
+;; the topologies a host lacks, rewritten (DEFGFXREWRITE): the list a draw of 9 vertices is drawn over
+(dolist (r *gfx-rewrites*)
+  (let ((from (first r)))
+    (format t "~A -> ~A, indexed ~D: ~S~%" (names (nth from (gfx-enum-names 'topology)))
+            (names (nth (gfx-rewrite-topology from) (gfx-enum-names 'topology))) (gfx-rewrite-indexed from)
+            (loop for h below (gfx-rewrite-count from 9) collect (gfx-rewrite-source from h 9)))))

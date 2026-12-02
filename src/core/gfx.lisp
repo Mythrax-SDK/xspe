@@ -505,3 +505,67 @@
   (setf (gs flip buffer) buffer (gs flip address) address (gs flip width) width (gs flip height) height
         (gs flip pitch) pitch (gs flip format) format)
   (setf (gs flip serial) (wrap 32 (+ (gs flip serial) 1))))
+
+;;; ---- topologies a host does not have -----------------------------------------------------------
+;;;
+;;; (defgfxrewrite from to &key group indices close): a draw of topology FROM
+;;; is a draw of topology TO over a list of the guest's vertices: GROUP of
+;;; them at a time each give INDICES (positions in the group; a last group
+;;; that is not whole is dropped), or, with CLOSE, every vertex then the
+;;; first again; with neither, the same vertices. A presenter draws FROM
+;;; through these when its host has no such topology (the RSX's quads,
+;;; quad strips, polygons and line loops on Vulkan).
+
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defvar *gfx-rewrites* nil "((from to group indices close) ...), topology codes"))
+
+(defmacro defgfxrewrite (from to &key (group 0) indices close)
+  `(eval-when (:compile-toplevel :load-toplevel :execute)
+     (setq *gfx-rewrites*
+           (append (remove ,(gfx-enum-code 'topology from) *gfx-rewrites* :key #'first)
+                   (list (list ,(gfx-enum-code 'topology from) ,(gfx-enum-code 'topology to) ,group ',indices
+                               ,(if close t nil)))))
+     ',from))
+
+(defgfxrewrite quad-list triangle-list :group 4 :indices (0 1 2 0 2 3))  ; quad a b c d: a b c, a c d
+(defgfxrewrite quad-strip triangle-strip)                              ; the same vertices, the same triangles
+(defgfxrewrite polygon triangle-fan)                                   ; convex: a fan from the first vertex
+(defgfxrewrite line-loop line-strip :close t)                          ; the closing line back to the first
+
+(defmacro define-gfx-rewrites ()
+  "GFX-REWRITE-TOPOLOGY, GFX-REWRITE-INDEXED, GFX-REWRITE-COUNT and GFX-REWRITE-SOURCE from
+   *GFX-REWRITES*, for code that is lowered (no lists at run time)"
+  `(progn
+     (defun gfx-rewrite-topology (topology)
+       "the topology a draw of TOPOLOGY is drawn as"
+       (declare (type u8 topology))
+       (case topology ,@(mapcar (lambda (r) `(,(first r) ,(second r))) *gfx-rewrites*) (otherwise topology)))
+     (defun gfx-rewrite-indexed (topology)
+       "1 when a draw of TOPOLOGY is drawn over a list of its vertices (indices)"
+       (declare (type u8 topology))
+       (case topology
+         (,(loop for r in *gfx-rewrites* when (or (> (third r) 0) (fifth r)) collect (first r)) 1)
+         (otherwise 0)))
+     (defun gfx-rewrite-count (topology count)
+       "how many vertices of the list a draw of COUNT vertices of TOPOLOGY is drawn over"
+       (declare (type u8 topology) (type u32 count))
+       (case topology
+         ,@(loop for r in *gfx-rewrites*
+                 when (> (third r) 0) collect `(,(first r) (* ,(length (fourth r)) (floor count ,(third r))))
+                 when (fifth r) collect `(,(first r) (if (< count 2) count (+ count 1))))
+         (otherwise count)))
+     (defun gfx-rewrite-source (topology h count)
+       "the position, among the draw's COUNT vertices, of element H of the list it is drawn over"
+       (declare (type u8 topology) (type u32 h count))
+       (case topology
+         ,@(loop for r in *gfx-rewrites*
+                 when (> (third r) 0)
+                   collect `(,(first r)
+                             (+ (* ,(third r) (floor h ,(length (fourth r))))
+                                (case (mod h ,(length (fourth r)))
+                                  ,@(loop for o in (fourth r) for k from 0 collect `(,k ,o))
+                                  (otherwise 0))))
+                 when (fifth r) collect `(,(first r) (if (>= h count) 0 h)))
+         (otherwise h)))))
+
+(define-gfx-rewrites)
