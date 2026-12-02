@@ -137,6 +137,10 @@
         (mem-read 32 (+ +io-base+ #x9020)))
 (format t "flip status ~D, handler calls owed ~D, label 10 after the flip ~X~%" (rsx-flip-status *rsx*)
         (rsx-flip-handlers *rsx*) (mem-read 32 (+ +labels+ #x10)))
+(let ((g (rsx-gfx *rsx*)))                                          ; the flip, in the abstract state
+  (format t "the state's flip ~D: buffer ~D at ~X, ~Dx~D pitch ~D format ~X~%" (gfx-ref g flip serial)
+          (gfx-ref g flip buffer) (gfx-ref g flip address) (gfx-ref g flip width) (gfx-ref g flip height)
+          (gfx-ref g flip pitch) (gfx-ref g flip format)))
 (set-put (+ (at 'done) 4))
 (run *rsx*)
 

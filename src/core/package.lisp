@@ -5,7 +5,9 @@
   (:use :cl)
   (:export
     ;; the abstract graphics state (gfx.lisp), shared by the RSX and Vulkan
-    #:defgfxenum #:defgfxstate #:gfx #:make-gfx #:copy-gfx #:gs #:gfx-ref #:gfx-code #:gfx-draw
+    #:defgfxenum #:defgfxstate #:gfx #:make-gfx #:copy-gfx #:gs #:gfx-ref #:gfx-code #:gfx-draw #:gfx-flip
+    #:defgpu #:defgfxop #:find-gpu #:gpu-name #:gpu-state #:gpu-doc #:*gpus* #:*gfx-ops* #:gfx-op #:gop-name #:gop-fn
+    #:gop-params #:gop-body #:gop-writes #:gop-doc #:gfx-type-width
     #:gfx-draw-indirect #:gfx-clear #:gfx-clear-masked #:gfx-collect-writes #:*gfx-fields* #:*gfx-enums* #:gfx-enum-names #:gfx-enum-code
     #:gfx-find-field
     ;; cost models (cost.lisp): one per host ISA, chosen at build time

@@ -23,6 +23,15 @@
 ;;;; GS reads the variable GFX, which the bodies of DEFVK (and of the RSX
 ;;;; methods) bind to the state they change.
 ;;;;
+;;;; The graphics machine is declared as an ISA is (docs/gfx.md, "The
+;;;; machine"): DEFGPU names it and its state type, every field of the state
+;;;; is a register of DEFREGS (FIND-REGS 'GFX: file GROUP-FIELD, a count for
+;;;; an indexed group, the width of its type; an f32 register holds a
+;;;; single-float), and its operations are DEFGFXOPs: draw, clear and flip,
+;;;; each a function GFX-<OP> of the state whose body is its meaning. A guest
+;;;; front calls them; a host command's DEFVK that calls one is matched to
+;;;; it (src/isa/vk/cost.lisp, VK-OP-PLAN).
+;;;;
 ;;;; Enumerations are canonical, not any API's: DEFGFXENUM numbers its names
 ;;;; from 0. Where Vulkan has the concept the names are Vulkan's (suffix of
 ;;;; the enumerant, hyphenated) in Vulkan's order, so Vulkan values map by
@@ -90,6 +99,20 @@
           ((eq type 'f32) 'single-float)
           (t type)))
 
+  (defun gfx-type-width (type)
+    "the bits of a field of TYPE"
+    (let ((n (and (symbolp type) (symbol-name type))))
+      (cond ((consp type) 8)                            ; an enumeration's code
+            ((and n (> (length n) 1) (find (char n 0) "USF") (every #'digit-char-p (subseq n 1)))
+             (parse-integer n :start 1))
+            (t (error "no width for the graphics field type ~S" type)))))
+
+  (defun gfx-reg-spec (f)
+    "F as a DEFREGS register file: GROUP-FIELD, the group's elements as its count"
+    `(,(gff-slot f) :count ,(and (gff-index f) (not (gff-count f)) (gff-index f))
+                    :width ,(gfx-type-width (gff-type f)) :slot ,(gfx-sym 'gfx (gff-slot f))
+                    :doc ,(format nil "~(~A ~A~)" (gff-group f) (gff-name f))))
+
   (defun gfx-slot-spec (f)
     (let* ((elt (gfx-lisp-type (gff-type f)))
            (init (or (gff-default f) (if (eq elt 'single-float) 0.0 0))))
@@ -129,7 +152,8 @@
        (eval-when (:compile-toplevel :load-toplevel :execute)
          (setq *gfx-fields* ',fields))
        (defstruct (gfx (:conc-name gfx-))
-         ,@(mapcar #'gfx-slot-spec fields)))))
+         ,@(mapcar #'gfx-slot-spec fields))
+       (defregs gfx ,@(mapcar #'gfx-reg-spec fields)))))
 
 ;; (gfx-ref state group field), (gfx-ref state group i field), (gfx-ref state group count)
 (defmacro gfx-ref (state group &rest index-and-field)
@@ -359,53 +383,35 @@
     (serial u32) (aspects u4)                           ; bit 0 colour, 1 depth, 2 stencil
     (write-mask u4 #xF)                                 ; colour channels written (RSX), bits R G B A
     (attachment u8) (r f32) (g f32) (b f32) (a f32) (depth f32) (stencil u32)
-    (x s32) (y s32) (width u32) (height u32)))
-
-;;; ---- events ----------------------------------------------------------------------------------------
-
-(defun gfx-draw (gfx kind count instances first vertex-offset first-instance)
-  "A draw of COUNT vertices (or indices) and INSTANCES instances with the current state"
-  (declare (type gfx gfx) (type u8 kind) (type u32 count instances first first-instance)
-           (type s32 vertex-offset))
-  (setf (gs draw kind) kind (gs draw count) count (gs draw instances) instances (gs draw first) first
-        (gs draw vertex-offset) vertex-offset (gs draw first-instance) first-instance)
-  (setf (gs draw serial) (wrap 32 (+ (gs draw serial) 1)))
-  nil)
-
-(defun gfx-draw-indirect (gfx kind buffer offset draw-count stride)
-  "DRAW-COUNT draws whose parameters are read from BUFFER at OFFSET, STRIDE apart"
-  (declare (type gfx gfx) (type u8 kind) (type u64 buffer offset) (type u32 draw-count stride))
-  (setf (gs draw kind) kind (gs draw buffer) buffer (gs draw offset) offset
-        (gs draw draw-count) draw-count (gs draw stride) stride)
-  (setf (gs draw serial) (wrap 32 (+ (gs draw serial) 1)))
-  nil)
-
-(defun gfx-clear (gfx aspects attachment r g b a depth stencil x y width height)
-  "A clear of ASPECTS of the rectangle: colour attachment ATTACHMENT to (r g b a), depth, stencil"
-  (declare (type gfx gfx) (type u4 aspects) (type u8 attachment) (type single-float r g b a depth)
-           (type u32 stencil width height) (type s32 x y))
-  (setf (gs clear aspects) aspects (gs clear attachment) attachment
-        (gs clear r) r (gs clear g) g (gs clear b) b (gs clear a) a
-        (gs clear depth) depth (gs clear stencil) stencil
-        (gs clear x) x (gs clear y) y (gs clear width) width (gs clear height) height)
-  (setf (gs clear write-mask) #xF)
-  (setf (gs clear serial) (wrap 32 (+ (gs clear serial) 1)))
-  nil)
-
-(defun gfx-clear-masked (gfx aspects attachment mask r g b a depth stencil x y width height)
-  "GFX-CLEAR that writes only the colour channels in MASK (bits R G B A)"
-  (declare (type gfx gfx) (type u4 aspects mask) (type u8 attachment) (type single-float r g b a depth)
-           (type u32 stencil width height) (type s32 x y))
-  (gfx-clear gfx aspects attachment r g b a depth stencil x y width height)
-  (setf (gs clear write-mask) mask)
-  nil)
+    (x s32) (y s32) (width u32) (height u32))
+  (flip (:event t)                                      ; an image shown: display buffer BUFFER
+    (serial u32) (buffer u8) (address u64) (width u32) (height u32) (pitch u32) (format u32)))
 
 ;;; ---- for matchers ----------------------------------------------------------------------------------
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
+  (defstruct (gfx-op (:conc-name gop-))
+    name           ; the operation: draw, clear, flip...
+    fn             ; its function GFX-<NAME>, of the state and PARAMS
+    params         ; ((name type) ...), after the state (implicit)
+    body           ; its meaning, unexpanded (GS forms on the state GFX)
+    writes         ; the (group field) pairs it assigns
+    doc)
+
+  (defvar *gfx-ops* nil "the graphics machine's operations (DEFGFXOP), in definition order")
+
+  (defun gfx-op (name &optional (errorp t))
+    "the operation NAME (any package) of the graphics machine"
+    (or (find (symbol-name name) *gfx-ops* :key (lambda (o) (symbol-name (gop-name o))) :test #'string=)
+        (and errorp (error "the graphics machine has no operation ~S (DEFGFXOP)" name))))
+
+  (defun gfx-op-of-fn (fn)
+    "the operation whose function is FN, or nil"
+    (and (symbolp fn) (find fn *gfx-ops* :key #'gop-fn)))
+
   (defun gfx-collect-writes (body)
     "the (group field) pairs that BODY assigns with (setf (gs ...) ...), (incf (gs ...)) or
-     (decf (gs ...)), in order of first appearance"
+     (decf (gs ...)), or through a call of an operation (GFX-DRAW ...), in order of first appearance"
     (let ((out nil))
       (labels ((note (place)
                  (when (and (consp place) (eq (car place) 'gs))
@@ -415,6 +421,9 @@
                    (case (car x)
                      (setf (do ((places (cdr x) (cddr places))) ((null places)) (note (car places))))
                      ((incf decf) (note (second x))))
+                   (let ((op (gfx-op-of-fn (car x))))
+                     (when op
+                       (dolist (w (gop-writes op)) (pushnew w out :test #'equal))))
                    (mapc #'walk x))))
         (walk body))
       (nreverse out))))
@@ -422,3 +431,77 @@
 ;; the accessors DEFGFXSTATE made (gfx-<group>-<field>) are part of the vocabulary
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (export (mapcar (lambda (f) (gfx-sym 'gfx (gff-slot f))) *gfx-fields*) :core))
+
+;;; ---- the machine and its operations ---------------------------------------------------------------
+
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defstruct (gpu-info (:conc-name gpu-))
+    name state doc)
+
+  (defvar *gpus* nil "the graphics machines (DEFGPU)")
+
+  (defun find-gpu (name)
+    (or (find (symbol-name name) *gpus* :key (lambda (g) (symbol-name (gpu-name g))) :test #'string=)
+        (error "unknown graphics machine ~S (DEFGPU)" name))))
+
+(defmacro defgpu (name &key state doc)
+  "declare the graphics machine NAME: its state type STATE (registers: DEFREGS)"
+  `(eval-when (:compile-toplevel :load-toplevel :execute)
+     (setq *gpus* (append (remove ',name *gpus* :key #'gpu-name)
+                          (list (make-gpu-info :name ',name :state ',state :doc ,doc))))
+     ',name))
+
+;; (defgfxop name ((param type) ...) "doc" body...): an operation of the
+;; graphics machine, the function (GFX-<NAME> gfx param...) -> nil; BODY
+;; changes the state GFX with GS forms (or calls another operation)
+(defmacro defgfxop (name params &body body)
+  (let ((doc (and (stringp (car body)) (cdr body) (car body)))
+        (fn (gfx-sym 'gfx name)))
+    `(progn
+       (eval-when (:compile-toplevel :load-toplevel :execute)
+         (setq *gfx-ops* (append (remove ',name *gfx-ops* :key #'gop-name)
+                                 (list (make-gfx-op :name ',name :fn ',fn :params ',params :body ',body
+                                                    :writes (gfx-collect-writes ',body) :doc ,doc)))))
+       (defun ,fn (gfx ,@(mapcar #'first params))
+         ,@(and doc (list doc))
+         (declare (type gfx gfx) ,@(mapcar (lambda (p) `(type ,(gfx-lisp-type (second p)) ,(first p))) params))
+         ,@(if doc (cdr body) body)
+         nil))))
+
+(defgpu gfx :state gfx :doc "the abstract graphics machine every GPU, guest or host, is described by")
+
+(defgfxop draw ((kind (enum draw-kind)) (count u32) (instances u32) (first u32) (vertex-offset s32)
+                (first-instance u32))
+  "A draw of COUNT vertices (or indices) and INSTANCES instances with the current state"
+  (setf (gs draw kind) kind (gs draw count) count (gs draw instances) instances (gs draw first) first
+        (gs draw vertex-offset) vertex-offset (gs draw first-instance) first-instance)
+  (setf (gs draw serial) (wrap 32 (+ (gs draw serial) 1))))
+
+(defgfxop draw-indirect ((kind (enum draw-kind)) (buffer u64) (offset u64) (draw-count u32) (stride u32))
+  "DRAW-COUNT draws whose parameters are read from BUFFER at OFFSET, STRIDE apart"
+  (setf (gs draw kind) kind (gs draw buffer) buffer (gs draw offset) offset
+        (gs draw draw-count) draw-count (gs draw stride) stride)
+  (setf (gs draw serial) (wrap 32 (+ (gs draw serial) 1))))
+
+(defgfxop clear ((aspects u4) (attachment u8) (r f32) (g f32) (b f32) (a f32) (depth f32) (stencil u32)
+                 (x s32) (y s32) (width u32) (height u32))
+  "A clear of ASPECTS of the rectangle: colour attachment ATTACHMENT to (r g b a), depth, stencil"
+  (setf (gs clear aspects) aspects (gs clear attachment) attachment
+        (gs clear r) r (gs clear g) g (gs clear b) b (gs clear a) a
+        (gs clear depth) depth (gs clear stencil) stencil
+        (gs clear x) x (gs clear y) y (gs clear width) width (gs clear height) height)
+  (setf (gs clear write-mask) #xF)
+  (setf (gs clear serial) (wrap 32 (+ (gs clear serial) 1))))
+
+(defgfxop clear-masked ((aspects u4) (attachment u8) (mask u4) (r f32) (g f32) (b f32) (a f32) (depth f32)
+                        (stencil u32) (x s32) (y s32) (width u32) (height u32))
+  "GFX-CLEAR that writes only the colour channels in MASK (bits R G B A)"
+  (gfx-clear gfx aspects attachment r g b a depth stencil x y width height)
+  (setf (gs clear write-mask) mask))
+
+(defgfxop flip ((buffer u8) (address u64) (width u32) (height u32) (pitch u32) (format u32))
+  "show the image at guest ADDRESS, WIDTH x HEIGHT, PITCH bytes a row, of surface format
+   FORMAT (a canonical format code): the guest's display buffer BUFFER"
+  (setf (gs flip buffer) buffer (gs flip address) address (gs flip width) width (gs flip height) height
+        (gs flip pitch) pitch (gs flip format) format)
+  (setf (gs flip serial) (wrap 32 (+ (gs flip serial) 1))))

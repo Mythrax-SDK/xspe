@@ -102,6 +102,7 @@ label 10 11443322 label 20 7 ref 55
 ran 5 commands: idle, get 1258 put 1258
 flips 1 buffer 1 transfers 1; copied A0A1A2A3 A4A5 B0B1B2B3
 flip status 0, handler calls owed 1, label 10 after the flip 0
+the state's flip 1: buffer 1 at C0000000, 0x0 pitch 0 format 12008
 ran 0 commands: spin, get 1258 put 125C
 ran 0 commands: error, get 2000 put 2004
 commands 49

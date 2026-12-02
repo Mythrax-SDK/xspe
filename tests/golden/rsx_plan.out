@@ -15,7 +15,7 @@ NV4097_SET_BACK_STENCIL_FUNC_REF writes ((stencil-face reference))
 NV4097_SET_VIEWPORT_SCALE writes ((viewport count) (viewport x) (viewport width) (viewport y) (viewport height) (viewport min-depth) (viewport max-depth))
 NV4097_SET_VERTEX_DATA_ARRAY_OFFSET writes ((vertex-buffer address))
 NV4097_SET_SHADER_PROGRAM writes ((program fragment))
-NV4097_CLEAR_SURFACE writes nil
+NV4097_CLEAR_SURFACE writes ((clear aspects) (clear attachment) (clear r) (clear g) (clear b) (clear a) (clear depth) (clear stencil) (clear x) (clear y) (clear width) (clear height) (clear write-mask) (clear serial))
 texture rsx-tex-b8 #x10081 -> VK_FORMAT_R8_UNORM :copy cost 8 swizzle r r r one
 texture rsx-tex-a1r5g5b5 #x10082 -> VK_FORMAT_A1R5G5B5_UNORM_PACK16 (:swap 2) cost 32 swizzle r g b a
 texture rsx-tex-a4r4g4b4 #x10083 -> VK_FORMAT_B4G4R4A4_UNORM_PACK16 :copy cost 16 swizzle a b g r

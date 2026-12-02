@@ -29,7 +29,7 @@
 ;;;; the HLE to deliver.
 ;;;;
 ;;;; Events. Each clear, draw and flip calls (RSX-EVENT rsx kind) after the
-;;;; abstract state records it (gfx-clear, gfx-draw, FLIP-BUFFER). Here it
+;;;; abstract state records it (gfx-clear, gfx-draw, gfx-flip). Here it
 ;;;; does nothing; the presenter (src/present) defines it again to turn each
 ;;;; event into Vulkan commands while the state is that of the event. A
 ;;;; build without a presenter (the HLE tests, the disc test) keeps this one.

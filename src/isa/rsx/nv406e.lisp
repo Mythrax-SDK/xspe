@@ -41,6 +41,11 @@
         (rsx-flips rsx) (wrap 32 (+ (rsx-flips rsx) 1))
         (rsx-flip-status rsx) 0
         (rsx-flip-handlers rsx) (wrap 32 (+ (rsx-flip-handlers rsx) 1)))
+  ;; the abstract state's flip: a display buffer is A8R8G8B8 (CELL_GCM_SURFACE_A8R8G8B8)
+  (let ((b (ldb (byte 3 0) buffer)))
+    (gfx-flip (rsx-gfx rsx) b (wrap 32 (+ (rsx-local-base rsx) (aref (rsx-display-offset rsx) b)))
+              (aref (rsx-display-width rsx) b) (aref (rsx-display-height rsx) b) (aref (rsx-display-pitch rsx) b)
+              (rsx-color-format-code 8)))
   (unless (= (rsx-label-base rsx) 0)
     (dotimes (i 4)
       (mem-write 32 (+ (rsx-label-base rsx) #x10 (* 4 i)) 0)))
