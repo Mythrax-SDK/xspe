@@ -39,4 +39,18 @@ ok unlink again
 ok unlink a directory
 ok rmdir
 ok unlink outside
+ok fsync
+ok fsync closed
+ok fsync read-only
+ok free hdd0
+ok free hdd1
+ok free hdd1 file
+ok free usb
+ok free disc
+ok free app_home
+ok free root
+ok free //
+ok free long
+ok free unknown
+ok free null
 [exit 0]

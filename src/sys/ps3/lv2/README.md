@@ -171,7 +171,7 @@ host, everything registered with `-todo`.
 
 | File | Module(s) | Implemented | TODO (`defhle-todo`) |
 |---|---|---|---|
-| `fsdir.lisp` | sys_fs | `cellFsOpendir/Readdir/Closedir` (`.`, `..`, then the host's entries by name), `Unlink`, `Rmdir`, `Rename`, `Truncate`, `Ftruncate`; the HLE path scratch | AIO, `Fsync`, `Utime`, `Chmod`, free/block sizes, SDATA |
+| `fsdir.lisp`, `fs.lisp` | sys_fs | `cellFsOpendir/Readdir/Closedir` (`.`, `..`, then the host's entries by name), `Unlink`, `Rmdir`, `Rename`, `Truncate`, `Ftruncate`, `Fsync` (syscall 820), `GetFreeSize` (each device's free blocks as LV2 reports them); the HLE path scratch | AIO, `Utime`, `Chmod`, block sizes, SDATA |
 | `game.lisp` | cellGame, cellSysutil | `BootCheck` (a disc game), `PatchCheck` (never a patch), `DataCheck` (disc, `/dev_hdd0/game/<dir>`), `ContentPermit`, `GetParamInt/String` (PARAM.SFO), `GetSizeKB`, `GetDiscContentInfoUpdatePath`; `cellSysCacheMount/Clear`; a PARAM.SFO reader and writer (`sfo-find`, `sfo-build`) | `CreateGameData`, `DeleteGameData`, `SetParamString`, `ContentErrorDialog`, themes, web paths |
 | `audio.lisp` | cellAudio | `Init/Quit`, `PortOpen/Start/Stop/Close`, `GetPortConfig`, `GetPortTimestamp`, `GetPortBlockTag`, `SetPortLevel`, `AddData`; the mixer period | `Add2chData`, `Add6chData`, notify event queues (need LV2 event queues), personal devices, `SendAck` |
 | `avconf.lisp` | cellSysutil, cellSysutilAvconfExt | `cellAudioOutGetState/Configure/GetConfiguration/GetSoundAvailability(2)/GetNumberOfDevice/GetDeviceInfo`; `cellVideoOutSetGamma/GetGamma/GetScreenSize`, available audio in/out device lists (empty) | device registration, `Configure2`, XV colour, cursor colour, copy control |

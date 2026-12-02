@@ -347,7 +347,10 @@ code is never translated or copied. Cite the file and the commit.
   checks and error codes of syscalls 329-337 (`rpcs3/Emu/Cell/lv2/sys_mmapper.cpp`),
   where areas are searched (`rpcs3/Emu/Memory/vm.cpp`, `_find_map`), the
   IPC key rules (`lv2/sys_sync.h`, `lv2_obj::create`), sysPrxForUser's
-  wrappers (`Modules/sys_mmapper_.cpp`). The RSX programs (src/isa/rsx/vp.lisp, fp.lisp,
+  wrappers (`Modules/sys_mmapper_.cpp`). cellFs's fsync and free space
+  (src/sys/ps3/lv2/fs.lisp): `lv2/sys_fs.cpp` (`sys_fs_fsync`,
+  `sys_fs_disk_free`, fcntl 0xC0000002, the mount points' block sizes),
+  `Modules/cellFs.cpp` (`cellFsGetFreeSize`). The RSX programs (src/isa/rsx/vp.lisp, fp.lisp,
   src/isel/rsxspvt.lisp): the vertex program's word layout and opcodes
   (`rpcs3/Emu/RSX/Program/RSXVertexProgram.h`), its semantics, writeback and
   control flow (`VertexProgramDecompiler.cpp`,
