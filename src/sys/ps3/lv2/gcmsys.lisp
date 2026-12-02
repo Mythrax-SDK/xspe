@@ -213,13 +213,19 @@
 (defun gcm-next-handler ()
   "The next handler call the RSX owes the PPU -> the OPD of the handler (0
    for none); its argument is then *GCM-HANDLER-ARG*. Flip handlers first,
-   then vblank handlers. The scheduler runs it as an interrupt thread would:
+   then user handlers (the cause of each user command, in order), then
+   vblank handlers. The scheduler runs it as an interrupt thread would:
    handler(arg), on a stack of its own."
   (let ((r *gcm-rsx*))
+    (when (and (> (rsx-user-count r) 0) (= *gcm-user-handler* 0))
+      (loop while (> (rsx-user-count r) 0) do (rsx-take-user-cause r)))   ; nobody to tell
     (cond ((and (> (rsx-flip-handlers r) 0) (/= *gcm-flip-handler* 0))
            (setf (rsx-flip-handlers r) (- (rsx-flip-handlers r) 1))
            (setq *gcm-handler-arg* 1)            ; the head
            *gcm-flip-handler*)
+          ((> (rsx-user-count r) 0)
+           (setq *gcm-handler-arg* (rsx-take-user-cause r))
+           *gcm-user-handler*)
           ((> *gcm-vblank-handlers* 0)
            (setq *gcm-vblank-handlers* (- *gcm-vblank-handlers* 1) *gcm-handler-arg* 1)
            *gcm-vblank-handler*)
@@ -612,6 +618,14 @@
   (gcm-command context (gcm-method NV406E_SEMAPHORE_OFFSET) 2 (* 16 (ldb (byte 8 0) label)) value)
   (gcm-prepare-flip context id))
 
+(defhle "cellGcmSys" "cellGcmSetFlipImmediate" ((id u8))
+  ;; the flip, without the FIFO: display buffer ID now, the flip handler owed
+  (gcm-trace "flip immediate" id)
+  (cond ((> id 7) cell_gcm_error_failure)
+        (t (rsx-flip *gcm-rsx* id)
+           (setq *gcm-last-flip-time* (clock-now))
+           cell_ok)))
+
 (defhle "cellGcmSys" "cellGcmSetWaitFlip" ((context u32))
   (:returns void)
   ;; the FIFO waits until the last flip is done: label 1 is 0 (rsx-flip clears it)
@@ -749,7 +763,7 @@
   (gcm-tiled-pitch size))
 
 (defhle-todo "cellGcmSys"
-  "cellGcmInitSystemMode" "cellGcmTerminate" "cellGcmSetFlipImmediate" "cellGcmGetNotifyDataAddress"
+  "cellGcmInitSystemMode" "cellGcmTerminate" "cellGcmGetNotifyDataAddress"
   "cellGcmDumpGraphicsError" "cellGcmSortRemapEaIoAddress" "cellGcmInitCursor"
   "cellGcmSetCursorPosition" "cellGcmSetCursorDisable" "cellGcmSetCursorEnable" "cellGcmUpdateCursor"
   "cellGcmSetCursorImageOffset" "cellGcmGetDisplayBufferByFlipIndex")

@@ -91,6 +91,12 @@
   (flip-buffer 0 :type u32)
   (flip-status 0 :type u8)              ; 0 done, 1 waiting (cellGcmResetFlipStatus)
   (flip-handlers 0 :type u32)           ; flip handler calls owed to the PPU
+  ;; user interrupts (GCM_SET_USER_COMMAND) owed to the PPU: their causes,
+  ;; the oldest at USER-HEAD
+  (user-causes (make-array 16 :element-type '(unsigned-byte 32) :initial-element 0)
+   :type (simple-array (unsigned-byte 32) (16)))
+  (user-head 0 :type u8)
+  (user-count 0 :type u8)
   (transfers 0 :type u32))
 
 ;; a machine as MAKE-RSX makes it, in place (the HLE's RSX is a global)
@@ -119,12 +125,13 @@
      (rsx-fill (rsx-display-pitch rsx) 8 0)
      (rsx-fill (rsx-display-width rsx) 8 0)
      (rsx-fill (rsx-display-height rsx) 8 0)
+     (rsx-fill (rsx-user-causes rsx) 16 0)
      (setf (rsx-io-base rsx) 0 (rsx-io-size rsx) 0 (rsx-local-base rsx) #xC0000000
            (rsx-control rsx) 0 (rsx-label-base rsx) 0 (rsx-driver-info rsx) 0 (rsx-status rsx) 0 (rsx-call-return rsx) 3
            (rsx-commands rsx) 0 (rsx-draw-open rsx) 0 (rsx-draw-kind rsx) 0 (rsx-draw-first rsx) 0
            (rsx-draw-count rsx) 0 (rsx-program-uploads rsx) 0 (rsx-io-mapped rsx) 0
            (rsx-display-count rsx) 0 (rsx-flips rsx) 0 (rsx-flip-buffer rsx) 0 (rsx-flip-status rsx) 0
-           (rsx-flip-handlers rsx) 0 (rsx-transfers rsx) 0)
+           (rsx-flip-handlers rsx) 0 (rsx-user-head rsx) 0 (rsx-user-count rsx) 0 (rsx-transfers rsx) 0)
      nil))
 (define-rsx-reset)
 

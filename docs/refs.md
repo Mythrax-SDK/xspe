@@ -369,7 +369,10 @@ code is never translated or copied. Cite the file and the commit.
     `sceNpCommerce2.h`;
   * sceNpTrophy's game info and unlock state (src/sys/ps3/lv2/trophy.lisp):
     `Modules/sceNpTrophy.cpp`, `sceNpTrophy.h`;
-  * `cellGcmSetTileInfo` (src/sys/ps3/lv2/gcmsys.lisp): `Modules/cellGcmSys.cpp`.
+  * `cellGcmSetTileInfo` (src/sys/ps3/lv2/gcmsys.lisp): `Modules/cellGcmSys.cpp`;
+  * the GCM user command and `cellGcmSetFlipImmediate`'s id check
+    (src/isa/rsx/nv406e.lisp, src/sys/ps3/lv2/gcmsys.lisp):
+    `rpcs3/Emu/RSX/rsx_methods.cpp` (`user_command`), `Modules/cellGcmSys.cpp`.
 
   The RSX programs (src/isa/rsx/vp.lisp, fp.lisp,
   src/isel/rsxspvt.lisp): the vertex program's word layout and opcodes

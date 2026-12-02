@@ -18,6 +18,7 @@
     #:rsx-io-map #:rsx-io-mapped #:rsx-map-io #:rsx-unmap-io
     #:rsx-display-offset #:rsx-display-pitch #:rsx-display-width #:rsx-display-height #:rsx-display-count
     #:rsx-flip-status #:rsx-flip-handlers #:rsx-flip #:rsx-reset
+    #:rsx-user-count #:rsx-take-user-cause
     #:rsx-vertex-component-bytes #:rsx-vertex-element-bytes
     ;; formats (format.lisp) and textures (texture.lisp)
     #:rsx-texture-format-code #:rsx-vertex-format-code #:rsx-color-format-code #:rsx-depth-format-code

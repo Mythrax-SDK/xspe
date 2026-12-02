@@ -30,8 +30,26 @@
 ;;; ---- the GCM driver's methods (the hypervisor's, in the real system) --------------------------------
 
 (define-rsx-registers
-  (GCM_SET_DRIVER_OBJECT #xE000)
-  (GCM_SET_USER_COMMAND #xEB00 "TODO: raises the user interrupt (cellGcmSetUserHandler)"))
+  (GCM_SET_DRIVER_OBJECT #xE000))
+
+(defconstant rsx-user-max 16)
+
+(defmethod-rsx GCM_SET_USER_COMMAND #xEB00 (cause)
+  "raise the user interrupt: the user handler (cellGcmSetUserHandler) is owed
+   a call with CAUSE; with 16 owed already, the FIFO waits for the PPU"
+  (if (= (rsx-user-count rsx) rsx-user-max)
+      (setf (rsx-status rsx) +rsx-blocked+)
+      (progn
+        (setf (aref (rsx-user-causes rsx) (mod (+ (rsx-user-head rsx) (rsx-user-count rsx)) rsx-user-max)) cause)
+        (setf (rsx-user-count rsx) (+ (rsx-user-count rsx) 1)))))
+
+(defun rsx-take-user-cause (rsx)
+  "the cause of the oldest user interrupt owed (one must be), which is no longer owed"
+  (declare (type rsx rsx))
+  (let ((cause (aref (rsx-user-causes rsx) (rsx-user-head rsx))))
+    (setf (rsx-user-head rsx) (mod (+ (rsx-user-head rsx) 1) rsx-user-max)
+          (rsx-user-count rsx) (- (rsx-user-count rsx) 1))
+    cause))
 
 (defun rsx-flip (rsx buffer)
   "show display buffer BUFFER: the flip is done, label 1 (what cellGcmSetWaitFlip

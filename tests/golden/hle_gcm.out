@@ -30,6 +30,10 @@ ok no handler
 ok flip handler
 ok vblank handler
 ok nothing more
+ok user command, no handler
+ok user handler, first cause
+ok user handler, second cause
+ok no more user calls
 ok blocked on label 5
 ok label released, flipped, flip waited
 ok callback
@@ -44,5 +48,7 @@ ok tile info, unbound
 ok tile info 2
 ok tile info bad enum
 ok tiled pitches
-gcm: 15339 commands, 3 flips
+ok flip immediate
+ok flip immediate, bad id
+gcm: 15335 commands, 4 flips
 [exit 0]
