@@ -1023,11 +1023,16 @@ L eval(L form, L env, L fenv)
 			if (found && macro_key_eq(CAR(exp), fenv))
 				exp = CDR(exp);
 			else {
+				L ent;
 				exp = macroexpand_1(form, fenv, &e);
+				/* the entry first: making it may collect, and a collection
+				 * clears the cache (a C compiler may read exp_cache before
+				 * or after the entry's cons in one call's arguments) */
+				ent = cons(macro_key(fenv), exp);
 				if (!exp_cache) {
 					exp_cache = mk_hash(0);
 				}
-				hash_put(exp_cache, form, cons(macro_key(fenv), exp));
+				hash_put(exp_cache, form, ent);
 			}
 			r = eval(exp, env, fenv);
 			ctil_cur_form = save;
