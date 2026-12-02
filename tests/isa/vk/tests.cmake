@@ -30,6 +30,8 @@ endif()
 # semantics applied to the reference model, pipeline bake and bind, costs
 xspe_eval_test(vk_sem ${XSPE_CORE} ${XSPE_VK} ${vk_dir}/sem.lisp)
 xspe_eval_test(vk_cost ${XSPE_CORE} ${XSPE_VK} ${vk_dir}/cost.lisp)
+# the sampling primitives' meaning: nearest and linear on a 2 x 2 texture
+xspe_eval_test(vk_sample ${XSPE_CORE} ${XSPE_VK} ${vk_dir}/sample.lisp)
 # the graphics machine's registers and operations, and the commands that make each
 xspe_eval_test(vk_ops ${XSPE_CORE} ${XSPE_VK} ${vk_dir}/ops.lisp)
 

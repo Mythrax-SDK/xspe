@@ -593,7 +593,12 @@
        (defun texfmt-texel-p (code)
          "1 when format CODE has a canonical texel value (TEXFMT-TEXEL)"
          (declare (type u32 code))
-         (case code (,(mapcar #'first entries) 1) (otherwise 0))))))
+         (case code (,(mapcar #'first entries) 1) (otherwise 0)))
+       (defun texfmt-texel-bytes (code)
+         "the bytes of one texel of format CODE (one with a canonical value), 0 for another"
+         (declare (type u32 code))
+         (case code ,@(mapcar (lambda (e) (list (first e) (texfmt-block-bytes (texfmt-find (first e))))) entries)
+           (otherwise 0))))))
 
 (defun texfmt-morton-2d (x y lw lh)
   "the Z-order index of texel (X, Y) of a 2^LW x 2^LH level"

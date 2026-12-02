@@ -17,6 +17,8 @@ flip (buffer address width height pitch format): writes ((flip buffer) (flip add
   made by NIL
 texel (format address): a format primitive, matched per format for :texture :shadow (rsx_fmtdiff)
 vertex-element (format address): a format primitive, matched per format for :vertex (rsx_fmtdiff)
+sample-nearest (format address pitch width height u v): a read primitive, its meaning only (no host form matched yet)
+sample-linear (format address pitch width height u v bits): a read primitive, its meaning only (no host form matched yet)
 write-back (format address): a format primitive, matched per format for :color :depth (rsx_fmtdiff)
 (draw :kind 0 :vertex-offset 0) -> (:OP DRAW :COMMAND "vkCmdDraw" :COST 4 :FIXES (:KIND 0 :VERTEX-OFFSET 0))
 (draw :kind 1) -> (:OP DRAW :COMMAND "vkCmdDrawIndexed" :COST 4 :FIXES (:KIND 1))

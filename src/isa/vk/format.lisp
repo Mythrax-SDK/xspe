@@ -197,6 +197,48 @@
   "the vertex attribute element of guest format FORMAT at ADDRESS: its canonical value"
   (texfmt-texel format address))
 
+(defun texel-at (format address pitch width height i j)
+  "the canonical value of texel (I, J) of a linear texture, both wrapped (repeat)"
+  (declare (type u32 format address pitch width height) (type (signed-byte 32) i j))
+  (texfmt-texel format (wrap 32 (+ address (* (mod j height) pitch) (* (mod i width) (texfmt-texel-bytes format))))))
+
+(defun texel-coordinate (c size)
+  "the texel space coordinate of the normalized coordinate C (single-float bits) on SIZE texels,
+   less half a texel (where linear filtering's four texels start) -> its bits"
+  (declare (type u32 c size))
+  (fsub :f32 :rne (fmul :f32 :rne c (int-to-f :f32 :rne size)) (fconst :f32 0.5)))
+
+(defgfxread sample-nearest ((format u32) (address u32) (pitch u32) (width u32) (height u32) (u u32) (v u32))
+  "a linear texture of FORMAT at ADDRESS (PITCH bytes a row, WIDTH x HEIGHT texels) sampled at the
+   normalized coordinates U V (single-float bits) with the nearest filter, repeated: the texel
+   whose square holds the point"
+  (texel-at format address pitch width height
+            (fcvt-to-int :f32 :rdn (fmul :f32 :rne u (int-to-f :f32 :rne width)) -1073741824 1073741823)
+            (fcvt-to-int :f32 :rdn (fmul :f32 :rne v (int-to-f :f32 :rne height)) -1073741824 1073741823)))
+
+(defgfxread sample-linear ((format u32) (address u32) (pitch u32) (width u32) (height u32) (u u32) (v u32)
+                           (bits u8))
+  "the same texture sampled with the linear filter: the four texels around the point weighted by
+   its position among their centres, each weight's fraction rounded to BITS bits as Vulkan allows
+   (subTexelPrecisionBits: the spec's 4 for 1.3, 8 for 1.4) -> each channel
+   (1-a)(1-b) t00 + a(1-b) t10 + (1-a)b t01 + ab t11, in single floats"
+  (let* ((x (texel-coordinate u width)) (y (texel-coordinate v height))
+         (i (fcvt-to-int :f32 :rdn x -1073741824 1073741823))
+         (j (fcvt-to-int :f32 :rdn y -1073741824 1073741823))
+         (steps (int-to-f :f32 :rne (ash 1 bits)))
+         (a (fdiv :f32 :rne (fround-int :f32 :rne (fmul :f32 :rne (fsub :f32 :rne x (int-to-f :f32 :rne i)) steps)) steps))
+         (b (fdiv :f32 :rne (fround-int :f32 :rne (fmul :f32 :rne (fsub :f32 :rne y (int-to-f :f32 :rne j)) steps)) steps))
+         (na (fsub :f32 :rne (fconst :f32 1.0) a)) (nb (fsub :f32 :rne (fconst :f32 1.0) b))
+         (t00 (texel-at format address pitch width height i j))
+         (t10 (texel-at format address pitch width height (+ i 1) j))
+         (t01 (texel-at format address pitch width height i (+ j 1)))
+         (t11 (texel-at format address pitch width height (+ i 1) (+ j 1))))
+    (fmap (p q r s)
+          (fadd :f32 :rne
+                (fadd :f32 :rne (fmul :f32 :rne (fmul :f32 :rne na nb) p) (fmul :f32 :rne (fmul :f32 :rne a nb) q))
+                (fadd :f32 :rne (fmul :f32 :rne (fmul :f32 :rne na b) r) (fmul :f32 :rne (fmul :f32 :rne a b) s)))
+          t00 t10 t01 t11)))
+
 (defgfxread write-back ((format u32) (address u32))
   "a render target's pixel of guest surface format FORMAT, stored at ADDRESS, as the guest
    reads it back: its canonical value"

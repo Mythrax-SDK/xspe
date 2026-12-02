@@ -19,8 +19,11 @@
     (if uses
         (format t "~A ~A: a format primitive, matched per format for~{ ~(~S~)~} (rsx_fmtdiff)~%"
                 (names (gop-name op)) (names (mapcar #'first (gop-params op))) uses)
-        (format t "~A ~A: writes ~A~%  made by ~S~%" (names (gop-name op)) (names (mapcar #'first (gop-params op)))
-                (names (gop-writes op)) (vk-op-commands (gop-name op))))))
+        (if (and (null (gop-writes op)) (null (vk-op-commands (gop-name op))))
+            (format t "~A ~A: a read primitive, its meaning only (no host form matched yet)~%"
+                    (names (gop-name op)) (names (mapcar #'first (gop-params op))))
+            (format t "~A ~A: writes ~A~%  made by ~S~%" (names (gop-name op)) (names (mapcar #'first (gop-params op)))
+                    (names (gop-writes op)) (vk-op-commands (gop-name op)))))))
 (dolist (q (list (list 'draw :kind (gfx-code draw-kind direct) :vertex-offset 0)
                  (list 'draw :kind (gfx-code draw-kind indexed))
                  (list 'draw :kind (gfx-code draw-kind direct) :vertex-offset 5)
