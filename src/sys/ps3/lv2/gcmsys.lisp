@@ -645,9 +645,9 @@
 
 ;;; ---- tiles and z-cull ----------------------------------------------------------------------------
 
-(defhle "cellGcmSys" "cellGcmSetTile"
-    ((index u8) (location u8) (offset u32) (size u32) (pitch u32) (comp u8) (base u16) (bank u8))
-  (gcm-trace "cellGcmSetTile" index location offset size pitch comp base bank)
+(defun gcm-set-tile (index location offset size pitch comp base bank)
+  "check a tile region and record it in the guest's tile info -> CELL_OK or an error"
+  (declare (type (unsigned-byte 32) index location offset size pitch comp base bank))
   (cond ((or (>= index 15) (>= base 2048) (>= bank 4)) cell_gcm_error_invalid_value)
         ((or (/= (logand offset #xFFFF) 0) (/= (logand size #xFFFF) 0) (/= (logand pitch #xFF) 0))
          cell_gcm_error_invalid_alignment)
@@ -664,6 +664,18 @@
            (guest-set cell-gcm-tile-info format t0
                       (wrap 32 (logior base (ash (+ base (ash last -16)) 13) (ash comp 26) (ash 1 30)))))
          cell_ok)))
+
+(defhle "cellGcmSys" "cellGcmSetTile"
+    ((index u8) (location u8) (offset u32) (size u32) (pitch u32) (comp u8) (base u16) (bank u8))
+  (gcm-trace "cellGcmSetTile" index location offset size pitch comp base bank)
+  (gcm-set-tile index location offset size pitch comp base bank))
+
+;; the same region without binding it (RPCS3's cellGcmSys.cpp [RPCS3]): the
+;; tile is in effect from cellGcmBindTile on
+(defhle "cellGcmSys" "cellGcmSetTileInfo"
+    ((index u8) (location u8) (offset u32) (size u32) (pitch u32) (comp u8) (base u16) (bank u8))
+  (gcm-trace "cellGcmSetTileInfo" index location offset size pitch comp base bank)
+  (gcm-set-tile index location offset size pitch comp base bank))
 
 (defhle "cellGcmSys" "cellGcmBindTile" ((index u8))
   (if (>= index 15) cell_gcm_error_invalid_value cell_ok))
@@ -740,5 +752,4 @@
   "cellGcmInitSystemMode" "cellGcmTerminate" "cellGcmSetFlipImmediate" "cellGcmGetNotifyDataAddress"
   "cellGcmDumpGraphicsError" "cellGcmSortRemapEaIoAddress" "cellGcmInitCursor"
   "cellGcmSetCursorPosition" "cellGcmSetCursorDisable" "cellGcmSetCursorEnable" "cellGcmUpdateCursor"
-  "cellGcmSetCursorImageOffset" "cellGcmGetDisplayBufferByFlipIndex"
-  "cellGcmSetTileInfo")
+  "cellGcmSetCursorImageOffset" "cellGcmGetDisplayBufferByFlipIndex")

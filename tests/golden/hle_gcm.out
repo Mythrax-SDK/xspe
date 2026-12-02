@@ -40,6 +40,9 @@ ok back to the first
 ok tile
 ok tile info
 ok tile bad
+ok tile info, unbound
+ok tile info 2
+ok tile info bad enum
 ok tiled pitches
 gcm: 15339 commands, 3 flips
 [exit 0]

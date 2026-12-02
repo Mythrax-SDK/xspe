@@ -209,7 +209,7 @@ The HLE owns one machine, `*gcm-rsx*` (`SYS.PS3.LV2` uses `ISA.RSX`).
   acquire first), `SetWaitFlip` (acquire label 1 == 0), `Get/Reset/
   SetFlipStatus` (`GetFlipStatus` runs the FIFO first), `SetFlipMode`,
   the handlers, `GetLastFlipTime`, `GetVBlankCount`.
-* Tiles and z-cull: `SetTile` (checked, packed into the guest's tile
+* Tiles and z-cull: `SetTile` and `SetTileInfo` (checked, packed into the guest's tile
   info as the real library packs it; the RSX does not untile yet),
   `BindZcull`/`SetZcull`, `GetTiledPitchSize` (the table of pitches).
 

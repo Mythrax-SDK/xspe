@@ -368,7 +368,8 @@ code is never translated or copied. Cite the file and the commit.
     `Modules/sceNp.cpp`, `sceNp.h`, `Modules/sceNpCommerce2.cpp`,
     `sceNpCommerce2.h`;
   * sceNpTrophy's game info and unlock state (src/sys/ps3/lv2/trophy.lisp):
-    `Modules/sceNpTrophy.cpp`, `sceNpTrophy.h`.
+    `Modules/sceNpTrophy.cpp`, `sceNpTrophy.h`;
+  * `cellGcmSetTileInfo` (src/sys/ps3/lv2/gcmsys.lisp): `Modules/cellGcmSys.cpp`.
 
   The RSX programs (src/isa/rsx/vp.lisp, fp.lisp,
   src/isel/rsxspvt.lisp): the vertex program's word layout and opcodes
