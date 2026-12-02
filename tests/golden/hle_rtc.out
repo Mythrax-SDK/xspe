@@ -1,0 +1,26 @@
+ok tick 0001-01-01
+ok tick of the Unix epoch
+ok tick 2000-03-01 12:34:56.789
+ok year 0
+ok year 10000
+ok date of tick 0
+ok date of the Unix epoch
+ok leap day 2000
+ok last day of 2100
+ok first day of 2101
+ok last day of 2000
+ok round trip 9999-12-31
+cellRtc: month 13 of a date is taken as 12
+ok month 13 taken as 12 (said)
+ok set time_t
+ok get time_t
+ok time_t before 1970
+ok time_t, no date
+ok 2026-12-01 a Tuesday
+ok 2000-02-29 a Tuesday
+ok 0001-01-01 a Monday
+ok 1970-01-04 a Sunday
+ok current clock, +90 min
+ok local time (zone 0)
+ok current clock, no date
+[exit 0]

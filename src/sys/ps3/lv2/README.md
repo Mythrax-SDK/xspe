@@ -29,6 +29,7 @@ is `src/sys/ps3/present.lisp` (the RSX's events to the presenter).
 | `sysutil.lisp` | cellSysutil callbacks + system params, cellSysmodule |
 | `vidout.lisp`, `pad.lisp`, `gcmsys.lisp`, `fs.lisp` | cellVideoOut, cellPad (sys_io), cellGcmSys, cellFs (sys_fs) |
 | `kbmouse.lisp` | cellKb and cellMouse (sys_io): no keyboard or mouse connected |
+| `rtc.lisp` | cellRtc: the current clock, ticks and dates, time_t, weekdays |
 | `dispatch.lisp` | generated `hle-call`, `hle-call-index`, `hle-resolve`, `hle-find-module`, `lv2-syscall`; `hle-reset`. Loads last. |
 
 ## ABI

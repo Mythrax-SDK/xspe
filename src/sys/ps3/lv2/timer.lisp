@@ -19,9 +19,13 @@
         (mem-write 64 nsec (* 1000 (mod us 1000000)))
         cell_ok)))
 
+;; the console's time zone and summer time, minutes east of UTC
+(defconstant lv2-timezone 0)
+(defconstant lv2-summertime 0)
+
 (deflv2 144 "sys_time_get_timezone" ((timezone u32) (summertime u32))
   (cond ((or (= timezone 0) (= summertime 0)) cell_efault)
-        (t (mem-write 32 timezone 0) (mem-write 32 summertime 0) cell_ok)))
+        (t (mem-write 32 timezone lv2-timezone) (mem-write 32 summertime lv2-summertime) cell_ok)))
 
 ;;; ---- sleeping -------------------------------------------------------------------------------
 
