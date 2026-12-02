@@ -360,7 +360,10 @@ code is never translated or copied. Cite the file and the commit.
     (src/sys/ps3/lv2/kbmouse.lisp): `Modules/cellKb.cpp`, `cellKb.h`,
     `Modules/cellMouse.cpp`, `cellMouse.h`, `Emu/Io/Keyboard.h`;
   * cellRtc (src/sys/ps3/lv2/rtc.lisp): `Modules/cellRtc.cpp`, `cellRtc.h`
-    (the tick and its Unix epoch, `CellRtcDateTime`, the checks).
+    (the tick and its Unix epoch, `CellRtcDateTime`, the checks);
+  * libnet and cellNetCtl with no network (src/sys/ps3/lv2/net.lisp):
+    `Modules/sys_net_.cpp`, `sys_net_.h`, `Modules/cellNetCtl.cpp`,
+    `cellNetCtl.h`.
 
   The RSX programs (src/isa/rsx/vp.lisp, fp.lisp,
   src/isel/rsxspvt.lisp): the vertex program's word layout and opcodes

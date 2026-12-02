@@ -1,0 +1,14 @@
+ok net init
+ok errno in the TLS system area
+ok net finalize
+ok state before init
+ok netctl init
+ok netctl init twice
+ok disconnected
+ok state, no address
+ok four handlers
+ok a fifth handler
+ok handler, no id address
+ok netctl term
+ok netctl term twice
+[exit 0]
