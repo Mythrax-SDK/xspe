@@ -350,7 +350,10 @@ code is never translated or copied. Cite the file and the commit.
   wrappers (`Modules/sys_mmapper_.cpp`). cellFs's fsync and free space
   (src/sys/ps3/lv2/fs.lisp): `lv2/sys_fs.cpp` (`sys_fs_fsync`,
   `sys_fs_disk_free`, fcntl 0xC0000002, the mount points' block sizes),
-  `Modules/cellFs.cpp` (`cellFsGetFreeSize`). The RSX programs (src/isa/rsx/vp.lisp, fp.lisp,
+  `Modules/cellFs.cpp` (`cellFsGetFreeSize`). cellGame's game data
+  creation (src/sys/ps3/lv2/game.lisp): `Modules/cellGame.cpp`
+  (`cellGameCreateGameData`, `cellGameContentPermit`), `Modules/cellGame.h`
+  (`CellGameSetInitParams`). The RSX programs (src/isa/rsx/vp.lisp, fp.lisp,
   src/isel/rsxspvt.lisp): the vertex program's word layout and opcodes
   (`rpcs3/Emu/RSX/Program/RSXVertexProgram.h`), its semantics, writeback and
   control flow (`VertexProgramDecompiler.cpp`,

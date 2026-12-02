@@ -20,6 +20,21 @@ ok game data
 ok game data title id
 ok permit: game data
 ok bad data type
+ok create without a check
+ok create after a boot check
+ok new data: none
+ok create, no init
+ok create
+ok temporary directories
+ok create twice
+ok permit: created
+ok moved
+ok new data: there
+ok its title id
+ok its title
+ok its version
+ok create over data
+ok create after a disc data check
 ok clear before mount
 ok mount: fresh cache
 ok mount again: kept
