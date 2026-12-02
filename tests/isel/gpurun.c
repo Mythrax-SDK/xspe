@@ -10,8 +10,12 @@
  * invocation, inputs in slots 0..31) and NAME.want (the reference: 64 vec4s
  * per invocation). The slots of COMPARE-MASK (bit k: slot 32 + k) of every
  * invocation must agree within ABS + REL * |want|, where the reference is
- * finite and below 1e30. Prints one line per case; exits 1 on a mismatch,
- * 77 (SKIP) without a device. */
+ * finite and below 1e30. NAME.skip, when there is one (64 words per
+ * invocation, bit c of word 32 + k: component c of slot 32 + k), names the
+ * lanes whose reference went through a NaN or an infinity in the
+ * interpreter: a module that does not declare SignedZeroInfNanPreserve (the
+ * spec's limits) promises nothing there, so they are counted, not compared.
+ * Prints one line per case; exits 1 on a mismatch, 77 (SKIP) without a device. */
 #include <vulkan/vulkan.h>
 #include <math.h>
 #include <stdint.h>
@@ -24,6 +28,9 @@ static VkPhysicalDevice pd;
 static VkDevice dev;
 static VkQueue queue;
 static uint32_t family;
+
+/* NAME.EXT when it exists (n bytes), else NULL and n = 0 */
+static void *slurp_optional(const char *dir, const char *name, const char *ext, size_t *n);
 
 static void *slurp(const char *dir, const char *name, const char *ext, size_t *n)
 {
@@ -48,6 +55,20 @@ static void *slurp(const char *dir, const char *name, const char *ext, size_t *n
 	fclose(f);
 	*n = (size_t)len;
 	return p;
+}
+
+static void *slurp_optional(const char *dir, const char *name, const char *ext, size_t *n)
+{
+	char path[1024];
+	FILE *f;
+	snprintf(path, sizeof path, "%s/%s%s", dir, name, ext);
+	f = fopen(path, "rb");
+	if (!f) {
+		*n = 0;
+		return NULL;
+	}
+	fclose(f);
+	return slurp(dir, name, ext, n);
 }
 
 static int32_t memory_type(uint32_t bits, VkMemoryPropertyFlags want)
@@ -156,6 +177,9 @@ static int run_case(const char *dir, const char *name, uint32_t invocations, uin
 	void *u0 = slurp(dir, name, ".u0", &nu0), *u1 = slurp(dir, name, ".u1", &nu1);
 	void *in = slurp(dir, name, ".in", &nin);
 	uint32_t *want = slurp(dir, name, ".want", &nwant);
+	size_t nskip = 0;
+	uint32_t *skip = slurp_optional(dir, name, ".skip", &nskip);
+	uint32_t skipped = 0;
 	struct buf b0, b1, bs;
 	VkShaderModuleCreateInfo si;
 	VkShaderModule mod;
@@ -287,6 +311,10 @@ static int run_case(const char *dir, const char *name, uint32_t invocations, uin
 			for (c = 0; c < 4; c++) {
 				uint32_t at = (g * 64 + 32 + k) * 4 + c;
 				float a = got[at], b;
+				if (skip && (size_t)(g * 64 + 32 + k) < nskip / 4 && (skip[g * 64 + 32 + k] >> c & 1u)) {
+					skipped++;
+					continue;
+				}
 				memcpy(&b, &want[at], 4);
 				/* a non-finite or huge reference is where IEEE arithmetic and the
 				   device's (0 * inf, NaN handling, the float environment's
@@ -301,7 +329,9 @@ static int run_case(const char *dir, const char *name, uint32_t invocations, uin
 	if (bad)
 		rc = 1;
 	else
-		printf("%s: %u invocations agree\n", name, invocations);
+		printf("%s: %u invocations agree%s", name, invocations, skipped ? "" : "\n");
+	if (!bad && skipped)
+		printf(", %u lanes not compared (a NaN or an infinity on the interpreter's path)\n", skipped);
 	vkDestroyCommandPool(dev, cpool, NULL);
 	vkDestroyDescriptorPool(dev, pool, NULL);
 	vkDestroyPipeline(dev, pipe, NULL);
@@ -312,7 +342,7 @@ static int run_case(const char *dir, const char *name, uint32_t invocations, uin
 	free_buffer(&b0);
 	free_buffer(&b1);
 	free_buffer(&bs);
-	free(spv), free(u0), free(u1), free(in), free(want);
+	free(spv), free(u0), free(u1), free(in), free(want), free(skip);
 	return rc;
 }
 

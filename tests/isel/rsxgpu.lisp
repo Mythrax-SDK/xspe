@@ -142,7 +142,7 @@
     (reverse slots)))
 
 (defun fp-case (name slots)
-  (let ((address #x30000) (inputs nil) (outputs nil))
+  (let ((address #x30000) (inputs nil) (outputs nil) (skips nil))
     (loop for w in (isa.rsx::fp-memory-words slots) for a from address by 4 do (mem-write 32 a w))
     (write-words name "fp" (isa.rsx::fp-memory-words slots))
     (with-open-file (f (format nil "~A/~A.txt" *rsxgpu-dir* name) :direction :output :if-exists :supersede)
@@ -165,7 +165,13 @@
         (push in inputs)
         (push (append (loop for k below 4 for r in '(0 2 3 4) collect (cons (+ 32 k) (shade-temp sh r)))
                       (list (cons 63 (if (= (sh-killed sh) 1) (vec4 1.0 1.0 1.0 1.0) 0))))
-              outputs)))
+              outputs)
+        ;; the output lanes that went through a NaN or an infinity (sh-taint): not compared
+        (push (loop for s below 64
+                    collect (let ((k (- s 32)))
+                              (if (and (>= k 0) (< k 4)) (aref (sh-taint sh) (nth k '(0 2 3 4))) 0)))
+              skips)))
+    (write-words name "skip" (apply #'append (reverse skips)))
     (write-case name (reverse inputs) (reverse outputs) (if (string= (subseq name 0 2) "fp") #x80000003 #x8000000F)
                 (make-list (* 4 516) :initial-element 0)
                 (append (make-list (* 4 isel:+rsx-fp-params+) :initial-element 0)

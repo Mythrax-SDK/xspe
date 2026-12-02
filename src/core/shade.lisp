@@ -304,7 +304,16 @@
   (facing 1 :type u1)                   ; fragment: 1 front-facing
   (killed 0 :type u1)
   (done 0 :type u1)
-  (steps 0 :type u32))
+  (steps 0 :type u32)
+  ;; which register lanes went through a NaN or an infinity on their way (bit k = component
+  ;; k of temporary register i; cc-taint bit i, any lane of condition register i): a lane is
+  ;; tainted when an instruction that read a tainted value, or that made a NaN or an infinity
+  ;; in it, wrote it. Kept by the fragment-program interpreter for the differential GPU tests,
+  ;; which compare such lanes no closer than Vulkan's float environment promises
+  (taint (make-array 64 :element-type '(unsigned-byte 8) :initial-element 0)
+   :type (simple-array (unsigned-byte 8) (64)))
+  (cc-taint 0 :type u8)
+  (src-taint 0 :type u1))                ; the instruction being run read a tainted value
 
 (defmacro define-shade-bank (name slot)
   (let ((get (intern (format nil "SHADE-~A" name) :core))
@@ -338,6 +347,8 @@
   (dotimes (i 8) (setf (aref (sh-cc sh) i) 0 (aref (sh-addr sh) i) 0))
   (setf (sh-pc sh) 0 (sh-next sh) 0 (sh-sp sh) 0 (sh-loops sh) 0 (sh-ifs sh) 0 (sh-killed sh) 0 (sh-done sh) 0
         (sh-steps sh) 0)
+  (dotimes (i 64) (setf (aref (sh-taint sh) i) 0))
+  (setf (sh-cc-taint sh) 0 (sh-src-taint sh) 0)
   nil)
 
 ;;; Hooks: a harness that has textures or neighbouring fragments defines
@@ -366,7 +377,7 @@
             sh-temp sh-in sh-out sh-const sh-cc sh-addr sh-pc sh-next sh-stack sh-sp sh-loop-count
             sh-loop-index sh-loop-step sh-loop-start sh-loop-end sh-loops sh-if-else sh-if-end sh-ifs sh-base
             sh-branch-bits sh-facing
-            sh-killed sh-done sh-steps)
+            sh-killed sh-done sh-steps sh-taint sh-cc-taint sh-src-taint)
           :core))
 
 ;;; ---- packing: four or two components in one 32-bit word, component x lowest -----------------
