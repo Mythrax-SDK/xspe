@@ -78,7 +78,9 @@ the disc key from `KIT_DISC_KEY` (32 hex digits), licenses from
   sector number as IV. A decrypted image keeps the table: as RPCS3 does,
   the loader looks at the leading bytes of `LIC.DAT` and `EBOOT.BIN` to
   tell. An encrypted image needs `host-disc-key`; the loader checks the
-  key on both files before using it.
+  key on both files before using it. The disc is read by its Joliet tree
+  when it has one (`*iso-joliet-wanted*`): games open names the primary
+  tree cannot hold (a hyphen there is an underscore).
 
 ## Tests
 
@@ -87,7 +89,7 @@ each block type), `elf` (a test executable: loading, binding, registers, a
 run through HLE thunks to its exit), `self` (SELF containers built with the
 real key tables: APP, zlib, debug, NPDRM free and `.rap`, wrong keys,
 corrupt metadata), `iso` (PARAM.SFO; decrypted and encrypted disc images,
-with no, a wrong and the right key), `disc` (ECL, compiled: the real disc
+with no, a wrong and the right key; an image with a Joliet tree), `disc` (ECL, compiled: the real disc
 of `XSPE_TEST_DISC`, skipped when absent). `tests/lower/loader.lisp`
 lowers AES and inflate to C.
 

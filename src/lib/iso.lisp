@@ -13,6 +13,15 @@
 ;;;; set; (iso-read lba n ea) reads N bytes from sector LBA on to EA, which
 ;;;; must have room for the whole sectors. A machine whose discs encrypt
 ;;;; sectors defines ISO-READ again (src/sys/ps3/loader/disc.lisp).
+;;;;
+;;;; Joliet: a machine that reads a disc by its Joliet names (the PS3: its
+;;;; games open names the primary volume's d-characters cannot hold, a
+;;;; hyphen read as an underscore) sets *ISO-JOLIET-WANTED*; when a
+;;;; supplementary volume descriptor (type 2) carries a Joliet escape
+;;;; sequence ("%/@", "%/C" or "%/E" at byte 88) [JOLIET], its root is
+;;;; used instead, and directory names are UCS-2, big-endian, compared
+;;;; with the ASCII path ignoring case. RPCS3's ISO.cpp reads PS3 discs by
+;;;; their Joliet tree too [RPCS3].
 
 (in-package :lib)
 
@@ -21,7 +30,7 @@
 (declaim (type (signed-byte 32) *iso-handle*)
          (type u32 *iso-sectors* *iso-root-lba* *iso-root-size*
                *iso-file-lba* *iso-file-size* *iso-buf* *iso-rec-size*)
-         (type (unsigned-byte 1) *iso-file-dir*))
+         (type (unsigned-byte 1) *iso-file-dir* *iso-joliet* *iso-joliet-wanted*))
 (defparameter *iso-handle* -1)
 (defparameter *iso-sectors* 0)
 (defparameter *iso-buf* 0)             ; a 4 KiB staging buffer
@@ -31,6 +40,8 @@
 (defparameter *iso-file-size* 0)
 (defparameter *iso-file-dir* 0)        ; 1: what ISO-LOOKUP found is a directory
 (defparameter *iso-rec-size* 0)        ; the size ISO-FIND-IN-DIR found (TODO: files of 4 GiB and more)
+(defparameter *iso-joliet-wanted* 0)   ; 1: the machine reads discs by their Joliet tree when there is one
+(defparameter *iso-joliet* 0)          ; 1: the directories read are Joliet's (UCS-2 names)
 
 ;; a machine defines ISO-READ again (encrypted sectors): no direct calls
 (declaim (notinline iso-read))
@@ -94,6 +105,22 @@
             next (+ (mem-read 32 (+ r 6)) (ceiling (mem-read 32 (+ r 14)) iso-sector))))
     (min total #xFFFFFFFF)))
 
+(defun iso-name-equal (n nlen name len)
+  "T when the record name at N (NLEN bytes) is the LEN-byte ASCII NAME,
+   ignoring case, alone or before \";1\": bytes in a primary tree, UCS-2
+   big-endian units in a Joliet one"
+  (declare (type u32 n nlen name len))
+  (if (= *iso-joliet* 0)
+      (and (>= nlen len) (bytes-equal-ci n name len)
+           (or (= nlen len) (= (mem-read 8 (+ n len)) 59)))
+      (and (>= nlen (* 2 len))
+           (dotimes (i len t)
+             (unless (and (= (mem-read 8 (+ n (* 2 i))) 0)
+                          (= (upcase8 (mem-read 8 (+ n (* 2 i) 1))) (upcase8 (mem-read 8 (+ name i)))))
+               (return nil)))
+           (or (= nlen (* 2 len))
+               (and (= (mem-read 8 (+ n (* 2 len))) 0) (= (mem-read 8 (+ n (* 2 len) 1)) 59))))))
+
 (defun iso-find-in-dir (lba size name len)
   "the directory record of the LEN-byte NAME in the directory at LBA ->
    the record's guest address, or 0, with the file's size (all its
@@ -105,8 +132,7 @@
     (when (= (mem-read 8 dir) 0) (setq off (iso-next-record dir 0 size)))
     (loop while (< off size) do
       (let* ((rec (+ dir off)) (nlen (mem-read 8 (+ rec 32))) (n (+ rec 33)))
-        (when (and (>= nlen len) (bytes-equal-ci n name len)
-                   (or (= nlen len) (= (mem-read 8 (+ n len)) 59))) ; ";1"
+        (when (iso-name-equal n nlen name len)
           (setq *iso-rec-size* (if (logbitp 7 (mem-read 8 (+ rec 25)))
                                    (iso-extents-size dir off size rec)
                                    (mem-read 32 (+ rec 14))))
@@ -150,13 +176,30 @@
   nil)
 
 (defun iso-read-volume ()
-  "the primary volume descriptor: its root directory record at 156 -> 0 or
-   an error"
+  "the primary volume descriptor (left in *ISO-BUF*): its root directory
+   record at 156; with *ISO-JOLIET-WANTED*, a Joliet supplementary
+   descriptor's root instead, when the set has one -> 0 or an error"
   (when (< (iso-read-raw 16 iso-sector *iso-buf*) 0) (return-from iso-read-volume fmt-e-io))
   (unless (and (= (mem-read 8 *iso-buf*) 1) (bytes= (+ *iso-buf* 1) "CD001"))
     (return-from iso-read-volume fmt-e-format))
   (setq *iso-root-lba* (mem-read 32 (+ *iso-buf* 156 6))
-        *iso-root-size* (mem-read 32 (+ *iso-buf* 156 14)))
+        *iso-root-size* (mem-read 32 (+ *iso-buf* 156 14))
+        *iso-joliet* 0)
+  (when (= *iso-joliet-wanted* 1)
+    ;; the descriptors after the primary one, up to the set terminator (255)
+    (let ((d (+ *iso-buf* iso-sector)) (s 17))
+      (declare (type u32 s))
+      (loop while (and (< s 32) (< s *iso-sectors*)) do
+        (when (< (iso-read-raw s iso-sector d) 0) (return-from iso-read-volume fmt-e-io))
+        (unless (bytes= (+ d 1) "CD001") (return))
+        (when (= (mem-read 8 d) 255) (return))
+        (when (and (= (mem-read 8 d) 2) (= (mem-read 8 (+ d 88)) 37) (= (mem-read 8 (+ d 89)) 47)
+                   (let ((e (mem-read 8 (+ d 90)))) (or (= e 64) (= e 67) (= e 69))))
+          (setq *iso-root-lba* (mem-read 32 (+ d 156 6))
+                *iso-root-size* (mem-read 32 (+ d 156 14))
+                *iso-joliet* 1)
+          (return))
+        (setq s (+ s 1)))))
   0)
 
 (defun iso-volume-name-length ()

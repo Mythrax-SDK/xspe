@@ -89,6 +89,8 @@
   (when (< *iso-sectors* 18) (return-from iso-open ldr-e-format))
   (when (< (iso-read-raw 0 4096 *iso-buf*) 0) (return-from iso-open ldr-e-io))
   (iso-read-regions)
+  ;; PS3 games open names only the disc's Joliet tree holds
+  (setq *iso-joliet-wanted* 1)
   (let ((r (iso-read-volume)))
     (when (< r 0) (return-from iso-open r)))
   (say 1 "iso: " (udec *iso-sectors*) " sectors, " (dec *iso-regions*) " regions, volume "

@@ -195,6 +195,12 @@ they belong to.
 - **[ECMA119]** Ecma International. *ECMA-119, Volume and File Structure of
   CDROM for Information Interchange* (= ISO 9660). Disc images, directory
   records, multi-extent files (src/lib/iso.lisp). *Edition not pinned.*
+- **[JOLIET]** Microsoft Corporation. *Joliet Specification: CD-ROM
+  Recording Spec ISO 9660:1988 Extensions for Unicode*, version 1, 1995
+  *(unverified: from memory)*: a supplementary volume descriptor whose
+  escape sequence is "%/@", "%/C" or "%/E" holds a directory tree with
+  UCS-2 big-endian names (src/lib/iso.lisp); a PS3 disc image read here
+  has one, with names its primary tree cannot hold.
 - **[ECMA130]** Ecma International. *ECMA-130, Data interchange on read-only
   120 mm optical data disks (CD-ROM)*, 2nd edition, June 1996. The 2352-byte
   raw sector (sync, header, the Mode 2 subheader before 2048 bytes of user
@@ -372,7 +378,9 @@ code is never translated or copied. Cite the file and the commit.
   * `cellGcmSetTileInfo` (src/sys/ps3/lv2/gcmsys.lisp): `Modules/cellGcmSys.cpp`;
   * the GCM user command and `cellGcmSetFlipImmediate`'s id check
     (src/isa/rsx/nv406e.lisp, src/sys/ps3/lv2/gcmsys.lisp):
-    `rpcs3/Emu/RSX/rsx_methods.cpp` (`user_command`), `Modules/cellGcmSys.cpp`.
+    `rpcs3/Emu/RSX/rsx_methods.cpp` (`user_command`), `Modules/cellGcmSys.cpp`;
+  * PS3 discs read by their Joliet tree (src/lib/iso.lisp):
+    `rpcs3/Loader/ISO.cpp` (`iso_parse_file_system`).
 
   The RSX programs (src/isa/rsx/vp.lisp, fp.lisp,
   src/isel/rsxspvt.lisp): the vertex program's word layout and opcodes

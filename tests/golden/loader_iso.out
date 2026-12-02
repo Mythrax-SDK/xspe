@@ -87,4 +87,12 @@ elf: 4 imports from 2 libraries, 2 not in the HLE
 boot: main thread 01000000 stack D0000000+010000 r13 2E007030 pc 00010200
 ok boot elf
 ok no disc
+ok primary tree
+ok primary name
+ok no hyphen in the primary tree
+ok joliet tree
+ok joliet name, any case
+ok joliet name without ;1
+ok no primary name in the joliet tree
+ok joliet prefix only
 [exit 0]
