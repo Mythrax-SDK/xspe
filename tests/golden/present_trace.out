@@ -1,12 +1,14 @@
 vkp open 64 32 2
 vkCreateShaderModule 14578126 @392={16 @0 0 376 @16} null @432=0
 vkCreateShaderModule 14578126 @304={16 @0 0 288 @16} null @344=0
+vkp format-features 129
+present: depth attachments: VK_FORMAT_D24_UNORM_S8_UINT, the first the device has of the spec's "one of" (VK_FORMAT_D24_UNORM_S8_UINT, VK_FORMAT_D32_SFLOAT_S8_UINT)
 vkp frame-begin
 vkp image 64 32 44
-present: render target 64x32 of surface format rsx-surf-z24s8 (#x12102) has no Vulkan format under this build's limits; not made
-present: depth/stencil formats the device has: every one (the reference device)
-vkCmdBeginRendering 12648430 @160={1000044000 @0 0 {{0 0} {64 32}} 1 0 1 @16[{1000044001 @0 40961 2 0 0 0 0 0 {{00000000,00000000,00000000,00000000}}}] @88[{1000044001 @0 40960 1000241000 0 0 0 0 0 {{00000000,00000000,00000000,00000000}}}] @0}
+vkp image 64 32 129
+vkCmdBeginRendering 12648430 @160={1000044000 @0 0 {{0 0} {64 32}} 1 0 1 @16[{1000044001 @0 40961 2 0 0 0 0 0 {{00000000,00000000,00000000,00000000}}}] @88[{1000044001 @0 40962 3 0 0 0 0 0 {{00000000,00000000,00000000,00000000}}}] @88[{1000044001 @0 40962 3 0 0 0 0 0 {{00000000,00000000,00000000,00000000}}}]}
 vkCmdClearAttachments 12648430 1 @16={1 0 {{3E008081,3E808081,3F008081,3F800000}}} 1 @40={{{0 0} {64 32}} 0 1}
+vkCmdClearAttachments 12648430 1 @16={6 0 {{3F800000,00000000,00000000,00000000}}} 1 @40={{{0 0} {64 32}} 0 1}
 vkCreateShaderModule 14578126 @2032={16 @0 0 2012 @16} null @2072=0
 vkCreateShaderModule 14578126 @872={16 @0 0 852 @16} null @912=0
 vkp bind-programs 0 8448
@@ -110,9 +112,9 @@ vkp get-guest 3221233408 7936 256 4
 commands 26
 status 1
 frames 1
-clears 1
+clears 2
 draws 2
-skipped 1
+skipped 0
 triangle (4,4) 00000000
 triangle (30,1) 00000000
 clear (40,20) 00000000
@@ -120,12 +122,11 @@ clear (60,12) 00000000
 quad (56,28) 00000000
 quad (63,31) 00000000
 vkp dump
-present: 4 times a render target was not made for want of a Vulkan format
 vkDestroyPipeline 14578126 1 null
 vkDestroyShaderModule 14578126 403726927836 null
 vkDestroyShaderModule 14578126 403726926676 null
 vkDestroyShaderModule 14578126 403726926200 null
 vkDestroyShaderModule 14578126 403726926112 null
 vkp close
-model: clears 1 draws 2, last draw count 6 first 0, topology 3, pipeline 1, depth format 0
+model: clears 2 draws 2, last draw count 6 first 0, topology 3, pipeline 1, depth format 129
 [exit 0]

@@ -74,6 +74,7 @@ uint64_t CTIL_N(host_vkp_upload_buffer)(void);
 uint32_t CTIL_N(host_vkp_upload_size)(void);
 uint32_t CTIL_N(host_vkp_format_features)(uint32_t format);
 void CTIL_N(host_vkp_say_depth_formats)(void);
+void CTIL_N(host_vkp_say)(const char *s);
 void CTIL_N(host_vkp_put8)(uint32_t offset, uint32_t value);
 void CTIL_N(host_vkp_put16)(uint32_t offset, uint32_t value);
 void CTIL_N(host_vkp_put32)(uint32_t offset, uint32_t value);

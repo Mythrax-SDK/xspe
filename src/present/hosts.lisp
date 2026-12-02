@@ -51,9 +51,15 @@
 ;; what the device can do with FORMAT (a VkFormat), optimal tiling: bit 0
 ;; depth/stencil attachment, 1 colour attachment, 2 sampled, 3 transfer
 ;; source, 4 transfer destination. The reference device has every format.
+(defvar *ref-missing-formats* nil "Reference only: VkFormat values the reference device lacks (a test's)")
 (defhost host-vkp-format-features ((format u32)) u32
   (present-ref-trace "format-features" format)
-  #x1F)
+  (if (member format *ref-missing-formats*) 0 #x1F))
+
+;; a line S on the error stream (here the output): what depends on the device
+(defhost host-vkp-say ((s string)) nil
+  (write-string s) (terpri)
+  nil)
 
 ;; which of the depth/stencil formats the device can attach, a line on the error stream (here the output)
 (defhost host-vkp-say-depth-formats () nil

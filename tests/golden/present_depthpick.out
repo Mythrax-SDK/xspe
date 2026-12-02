@@ -1,0 +1,13 @@
+the reference device with every format:
+present: depth attachments: VK_FORMAT_D24_UNORM_S8_UINT, the first the device has of the spec's "one of" (VK_FORMAT_D24_UNORM_S8_UINT, VK_FORMAT_D32_SFLOAT_S8_UINT)
+  opened: 0
+  rsx-surf-z24s8 is VkFormat 129, rsx-surf-z16 124
+the reference device with no D24_UNORM_S8_UINT:
+present: depth attachments: VK_FORMAT_D32_SFLOAT_S8_UINT, the first the device has of the spec's "one of" (VK_FORMAT_D24_UNORM_S8_UINT, VK_FORMAT_D32_SFLOAT_S8_UINT)
+  opened: 0
+  rsx-surf-z24s8 is VkFormat 130, rsx-surf-z16 124
+the reference device with neither:
+present: the device attaches none of VK_FORMAT_D24_UNORM_S8_UINT, VK_FORMAT_D32_SFLOAT_S8_UINT (the spec's "one of"): a depth surface planned on them is not made
+  opened: 0
+  rsx-surf-z24s8 is VkFormat 0, rsx-surf-z16 124
+[exit 0]

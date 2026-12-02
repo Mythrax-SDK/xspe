@@ -78,6 +78,14 @@
                  "VK_FORMAT_R32G32B32A32_SFLOAT"))))
     "(format feature ...) of every Vulkan 1.3 device: the spec build's format table")
 
+  (defparameter *vk-spec-one-of*
+    '(("VK_FORMAT_D24_UNORM_S8_UINT" "VK_FORMAT_D32_SFLOAT_S8_UINT")
+      ("VK_FORMAT_X8_D24_UNORM_PACK32" "VK_FORMAT_D32_SFLOAT"))
+    "the spec's \"one of\" groups of depth attachments (Vulkan 1.3, Required Format Support):
+     every device attaches at least one format of each, the spec does not say which. A spec
+     build plans a guest depth format that has no plan on each of a group's formats, and the
+     presenter takes the first one the device has when it opens (*VK-DEPTH-PICK*)")
+
   (unless *vk-format-support*
     (setq *vk-format-support* (make-hash-table :test 'equal))
     (dolist (f *vk-spec-format-support*)
@@ -165,6 +173,17 @@
             (setf (gethash key *vk-plans*) (or best :none))
             best))))
 
+  (defun vk-depth-alternatives (g)
+    "guest depth format G's plans on the formats of the first \"one of\" group that has one:
+     (group (index plan) ...), in a spec build when G has no plan; else nil"
+    (when (and (equal (gethash :model *vk-format-support*) "spec") (null (vk-plan g :depth)))
+      (loop for grp in *vk-spec-one-of* for gi from 0
+            for alts = (loop for name in grp for ai from 0
+                             for h = (texfmt-find name nil)
+                             for p = (and h (texfmt-plan g h :swizzle t))
+                             when p collect (list ai p))
+            when alts return (cons gi alts))))
+
   (defun vk-guest-formats (use)
     "the guest formats that declare USE"
     (remove-if-not (lambda (f) (and (not (tf-host f)) (member use (tf-usage f)))) (reverse *texfmts*)))
@@ -186,9 +205,27 @@
              when p collect `(,(tf-code g) ,(funcall fn g p)))
      (otherwise ,otherwise)))
 
+;; the format of each \"one of\" group (*VK-SPEC-ONE-OF*) the device has: its index, #xFF until
+;; the presenter has picked (present-open) or when the device has none of them
+(declaim (type (simple-array (unsigned-byte 8) (2)) *vk-depth-pick*))
+(defparameter *vk-depth-pick* (make-array 2 :element-type '(unsigned-byte 8) :initial-element #xFF))
+
 (defmacro vk-format-of (code use)
-  "the VkFormat that guest format CODE becomes for USE, 0 when there is none"
-  `(vk-plan-case ,code ,use ,(lambda (g p) (declare (ignore g)) (tf-code (getf p :host)))))
+  "the VkFormat that guest format CODE becomes for USE, 0 when there is none; for a depth
+   format a spec build planned on a \"one of\" group, the one the presenter picked"
+  `(case ,code
+     ,@(loop for g in (vk-guest-formats use)
+             for p = (vk-plan g use)
+             when p collect `(,(tf-code g) ,(tf-code (getf p :host))))
+     ,@(when (eq use :depth)
+         (loop for g in (vk-guest-formats :depth)
+               for alt = (vk-depth-alternatives g)
+               when alt
+                 collect `(,(tf-code g)
+                           (case (aref *vk-depth-pick* ,(car alt))
+                             ,@(mapcar (lambda (a) `(,(first a) ,(tf-code (getf (second a) :host)))) (cdr alt))
+                             (otherwise 0)))))
+     (otherwise 0)))
 
 (defmacro vk-format-transform (code use)
   "how guest bytes become host bytes: 0 copy, 1 repack, n swap every n bytes"

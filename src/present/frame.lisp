@@ -184,6 +184,7 @@
       (host-vkp-close)
       (return-from present-open -3))
     (setf (pr-open p) 1)
+    (present-pick-depth)
     (present-gpu-open p)
     0))
 
@@ -325,6 +326,31 @@
       ;; on the error stream: it is the device's, and the GPU tests compare the output
       (host-vkp-say-depth-formats)))
   nil)
+
+(defmacro define-present-depth-pick ()
+  "PRESENT-PICK-DEPTH: for each \"one of\" group of depth formats (*VK-SPEC-ONE-OF*) a guest
+   depth format was planned on (a spec build), the first format the device attaches"
+  (let ((groups (loop for grp in *vk-spec-one-of* for gi from 0
+                      when (some (lambda (g) (let ((a (vk-depth-alternatives g))) (and a (= (car a) gi))))
+                                 (isa.vk::vk-guest-formats :depth))
+                        collect (cons gi grp))))
+    `(defun present-pick-depth ()
+       "each \"one of\" group's format the device has, in *VK-DEPTH-PICK*, said on the error stream
+        (the device's: the GPU tests compare the output)"
+       ,@(loop for (gi . names) in groups
+               collect `(progn
+                          (setf (aref *vk-depth-pick* ,gi)
+                                (cond ,@(loop for n in names for ai from 0
+                                              collect `((logbitp 0 (host-vkp-format-features ,(isa.vk::vk-find-value n nil))) ,ai))
+                                      (t #xFF)))
+                          (case (aref *vk-depth-pick* ,gi)
+                            ,@(loop for n in names for ai from 0
+                                    collect `(,ai (host-vkp-say
+                                                   ,(format nil "present: depth attachments: ~A, the first the device has of the spec's \"one of\" (~{~A~^, ~})" n names))))
+                            (otherwise (host-vkp-say
+                                        ,(format nil "present: the device attaches none of ~{~A~^, ~} (the spec's \"one of\"): a depth surface planned on them is not made" names))))))
+       nil)))
+(define-present-depth-pick)
 
 (defun present-target (p address width height format)
   "the image of the surface at ADDRESS, of surface format FORMAT (a guest format code) -> its

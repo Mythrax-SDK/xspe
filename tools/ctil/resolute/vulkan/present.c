@@ -892,6 +892,12 @@ uint32_t CTIL_N(host_vkp_format_features)(uint32_t format)
 		| ((f & VK_FORMAT_FEATURE_TRANSFER_DST_BIT) ? 16u : 0u);
 }
 
+/* a line on stderr: what depends on the device (the GPU tests compare stdout) */
+void CTIL_N(host_vkp_say)(const char *s)
+{
+	fprintf(stderr, "%s\n", s);
+}
+
 /* which depth/stencil formats the device can attach, one line on stderr */
 void CTIL_N(host_vkp_say_depth_formats)(void)
 {

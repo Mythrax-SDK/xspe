@@ -18,6 +18,8 @@ if(present_rsx)
     xspe_eval_test(present_trace ${present_lisp_pinned} ${present_t}/frame.lisp ${present_t}/trace.lisp)
     # a target whose surface format has no Vulkan format, named (noformat.lisp)
     xspe_eval_test(present_noformat ${present_lisp_pinned} ${present_t}/noformat.lisp)
+    # a depth format of the spec's "one of", the device's picked at open (depthpick.lisp)
+    xspe_eval_test(present_depthpick ${present_lisp_pinned} ${present_t}/depthpick.lisp)
 endif()
 
 find_library(XSPE_VULKAN_LIB vulkan)
