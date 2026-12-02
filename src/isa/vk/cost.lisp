@@ -182,11 +182,31 @@
                             unless (eq v :free) append (list (intern (symbol-name (first p)) :keyword) v)))
                 out))))))
 
+(defparameter *vk-format-op-uses*
+  '(("TEXEL" :texture :shadow) ("VERTEX-ELEMENT" :vertex) ("WRITE-BACK" :color :depth))
+  "the format primitives (src/isa/vk/format.lisp) and the plan uses each is matched for")
+
+(defun vk-format-op-plan (name format use)
+  "the host plan of format primitive NAME for guest FORMAT (a code) and USE (its first by default)"
+  (let* ((uses (cdr (assoc (symbol-name name) *vk-format-op-uses* :test #'string=)))
+         (use (or use (first uses)))
+         (g (texfmt-find format nil)))
+    (unless (member use uses)
+      (error "~A is matched for ~{~S~^ and ~}, not ~S" name uses use))
+    (let ((p (and g (vk-plan g use))))
+      (if p
+          (list :op name :format format :use use :host (tf-name (getf p :host)) :transform (getf p :transform)
+                :cost (texfmt-cost p))
+          (list :op name :format format :use use :host nil)))))
+
 (defun vk-op-plan (name &rest values)
   "the cheapest command that makes operation NAME with the parameter VALUES given
    (:param value ...): one that fixes none of them otherwise. -> (:op name :command c
    :cost n :fixes (...)), or (:op name :command nil :host :presenter) when no command
-   makes it: the presenter's run time does"
+   makes it: the presenter's run time does. A format primitive (texel, vertex-element,
+   write-back: :format code [:use u]) is matched by the format plans (VK-FORMAT-OP-PLAN)"
+  (when (assoc (symbol-name name) *vk-format-op-uses* :test #'string=)
+    (return-from vk-op-plan (vk-format-op-plan name (getf values :format) (getf values :use))))
   (let ((best nil))
     (dolist (m (vk-op-commands name))
       (when (loop for (k v) on values by #'cddr

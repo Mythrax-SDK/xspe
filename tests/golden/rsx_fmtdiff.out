@@ -1,0 +1,70 @@
+texel texture rsx-tex-b8 -> VK_FORMAT_R8_UNORM :copy: 32 texels agree
+texel texture rsx-tex-a1r5g5b5 -> VK_FORMAT_A1R5G5B5_UNORM_PACK16 (:swap 2): 32 texels agree
+texel texture rsx-tex-a4r4g4b4 -> VK_FORMAT_B4G4R4A4_UNORM_PACK16 :copy: 32 texels agree
+texel texture rsx-tex-r5g6b5 -> VK_FORMAT_R5G6B5_UNORM_PACK16 (:swap 2): 32 texels agree
+texel texture rsx-tex-a8r8g8b8 -> VK_FORMAT_R8G8B8A8_UNORM :copy: 32 texels agree
+texel texture rsx-tex-dxt1 -> VK_FORMAT_BC1_RGBA_UNORM_BLOCK :copy: the same codec, copied
+texel texture rsx-tex-dxt23 -> VK_FORMAT_BC2_UNORM_BLOCK :copy: the same codec, copied
+texel texture rsx-tex-dxt45 -> VK_FORMAT_BC3_UNORM_BLOCK :copy: the same codec, copied
+texel texture rsx-tex-g8b8 -> VK_FORMAT_R8G8_UNORM :copy: 32 texels agree
+texel texture rsx-tex-r6g5b5 -> VK_FORMAT_R5G6B5_UNORM_PACK16 :repack: 32 texels agree
+texel texture rsx-tex-depth24-d8 -> VK_FORMAT_D24_UNORM_S8_UINT :repack: 32 texels agree
+texel texture rsx-tex-depth24-d8-float -> VK_FORMAT_R32_SFLOAT :repack: 32 texels agree
+texel texture rsx-tex-depth16 -> VK_FORMAT_D16_UNORM (:swap 2): 32 texels agree
+texel texture rsx-tex-depth16-float -> VK_FORMAT_R16_SFLOAT (:swap 2): 32 texels agree
+texel texture rsx-tex-x16 -> VK_FORMAT_D16_UNORM (:swap 2): 32 texels agree
+texel texture rsx-tex-y16-x16 -> VK_FORMAT_R32G32_SFLOAT :repack: 32 texels agree
+texel texture rsx-tex-r5g5b5a1 -> VK_FORMAT_A1R5G5B5_UNORM_PACK16 :repack: 32 texels agree
+texel texture rsx-tex-hilo8 -> VK_FORMAT_R8G8_UNORM :copy: 32 texels agree
+texel texture rsx-tex-hilo-s8 -> VK_FORMAT_R8G8_SNORM :copy: 32 texels agree
+texel texture rsx-tex-w16-z16-y16-x16-float -> VK_FORMAT_R16G16B16A16_SFLOAT (:swap 2): 32 texels agree
+texel texture rsx-tex-w32-z32-y32-x32-float -> VK_FORMAT_R32G32B32A32_SFLOAT (:swap 4): 32 texels agree
+texel texture rsx-tex-x32-float -> VK_FORMAT_R32_SFLOAT (:swap 4): 32 texels agree
+texel texture rsx-tex-d1r5g5b5 -> VK_FORMAT_A1R5G5B5_UNORM_PACK16 (:swap 2): 32 texels agree
+texel texture rsx-tex-d8r8g8b8 -> VK_FORMAT_R8G8B8A8_UNORM :copy: 32 texels agree
+texel texture rsx-tex-y16-x16-float -> VK_FORMAT_R16G16_SFLOAT (:swap 2): 32 texels agree
+texel shadow rsx-tex-depth24-d8 -> VK_FORMAT_D24_UNORM_S8_UINT :repack: 32 texels agree
+texel shadow rsx-tex-depth16 -> VK_FORMAT_D16_UNORM (:swap 2): 32 texels agree
+vertex-element vertex rsx-vtx-1-1 -> VK_FORMAT_R32_SFLOAT :repack: 32 texels agree
+vertex-element vertex rsx-vtx-1-2 -> VK_FORMAT_R32G32_SFLOAT :repack: 32 texels agree
+vertex-element vertex rsx-vtx-1-3 -> VK_FORMAT_R32G32B32_SFLOAT :repack: 32 texels agree
+vertex-element vertex rsx-vtx-1-4 -> VK_FORMAT_R32G32B32A32_SFLOAT :repack: 32 texels agree
+vertex-element vertex rsx-vtx-2-1 -> VK_FORMAT_R32_SFLOAT (:swap 4): 32 texels agree
+vertex-element vertex rsx-vtx-2-2 -> VK_FORMAT_R32G32_SFLOAT (:swap 4): 32 texels agree
+vertex-element vertex rsx-vtx-2-3 -> VK_FORMAT_R32G32B32_SFLOAT (:swap 4): 32 texels agree
+vertex-element vertex rsx-vtx-2-4 -> VK_FORMAT_R32G32B32A32_SFLOAT (:swap 4): 32 texels agree
+vertex-element vertex rsx-vtx-3-1 -> VK_FORMAT_R16_SFLOAT (:swap 2): 32 texels agree
+vertex-element vertex rsx-vtx-3-2 -> VK_FORMAT_R16G16_SFLOAT (:swap 2): 32 texels agree
+vertex-element vertex rsx-vtx-3-3 -> VK_FORMAT_R32G32B32_SFLOAT :repack: 32 texels agree
+vertex-element vertex rsx-vtx-3-4 -> VK_FORMAT_R16G16B16A16_SFLOAT (:swap 2): 32 texels agree
+vertex-element vertex rsx-vtx-4-1 -> VK_FORMAT_R8_UNORM :copy: 32 texels agree
+vertex-element vertex rsx-vtx-4-2 -> VK_FORMAT_R8G8_UNORM :copy: 32 texels agree
+vertex-element vertex rsx-vtx-4-3 -> VK_FORMAT_R32G32B32_SFLOAT :repack: 32 texels agree
+vertex-element vertex rsx-vtx-4-4 -> VK_FORMAT_R8G8B8A8_UNORM :copy: 32 texels agree
+vertex-element vertex rsx-vtx-5-1 -> VK_FORMAT_R32_SFLOAT :repack: 32 texels agree
+vertex-element vertex rsx-vtx-5-2 -> VK_FORMAT_R32G32_SFLOAT :repack: 32 texels agree
+vertex-element vertex rsx-vtx-5-3 -> VK_FORMAT_R32G32B32_SFLOAT :repack: 32 texels agree
+vertex-element vertex rsx-vtx-5-4 -> VK_FORMAT_R32G32B32A32_SFLOAT :repack: 32 texels agree
+vertex-element vertex rsx-vtx-7-1 -> VK_FORMAT_R32_SFLOAT :repack: 32 texels agree
+vertex-element vertex rsx-vtx-7-2 -> VK_FORMAT_R32G32_SFLOAT :repack: 32 texels agree
+vertex-element vertex rsx-vtx-7-3 -> VK_FORMAT_R32G32B32_SFLOAT :repack: 32 texels agree
+vertex-element vertex rsx-vtx-7-4 -> VK_FORMAT_R32G32B32A32_SFLOAT :repack: 32 texels agree
+vertex-element vertex rsx-vtx-cmp -> VK_FORMAT_R32G32B32_SFLOAT :repack: 32 texels agree
+write-back color rsx-surf-x1r5g5b5-z -> VK_FORMAT_R32G32B32A32_SFLOAT :repack: 32 texels agree
+write-back color rsx-surf-x1r5g5b5-o -> VK_FORMAT_R32G32B32A32_SFLOAT :repack: 32 texels agree
+write-back color rsx-surf-r5g6b5 -> VK_FORMAT_R5G6B5_UNORM_PACK16 (:swap 2): 32 texels agree
+write-back color rsx-surf-x8r8g8b8-z -> VK_FORMAT_B8G8R8A8_UNORM (:swap 4): 32 texels agree
+write-back color rsx-surf-x8r8g8b8-o -> VK_FORMAT_B8G8R8A8_UNORM (:swap 4): 32 texels agree
+write-back color rsx-surf-a8r8g8b8 -> VK_FORMAT_B8G8R8A8_UNORM (:swap 4): 32 texels agree
+write-back color rsx-surf-b8 -> VK_FORMAT_R8_UNORM :copy: 32 texels agree
+write-back color rsx-surf-g8b8 -> VK_FORMAT_R8G8_UNORM (:swap 2): 32 texels agree
+write-back color rsx-surf-f-w16z16y16x16 -> VK_FORMAT_R16G16B16A16_SFLOAT (:swap 2): 32 texels agree
+write-back color rsx-surf-f-w32z32y32x32 -> VK_FORMAT_R32G32B32A32_SFLOAT (:swap 4): 32 texels agree
+write-back color rsx-surf-f-x32 -> VK_FORMAT_R32_SFLOAT (:swap 4): 32 texels agree
+write-back color rsx-surf-x8b8g8r8-z -> VK_FORMAT_R8G8B8A8_UNORM (:swap 4): 32 texels agree
+write-back color rsx-surf-x8b8g8r8-o -> VK_FORMAT_R8G8B8A8_UNORM (:swap 4): 32 texels agree
+write-back color rsx-surf-a8b8g8r8 -> VK_FORMAT_R8G8B8A8_UNORM (:swap 4): 32 texels agree
+write-back depth rsx-surf-z16 -> VK_FORMAT_D16_UNORM (:swap 2): 32 texels agree
+write-back depth rsx-surf-z24s8 -> VK_FORMAT_D24_UNORM_S8_UINT :repack: 32 texels agree
+(:OP TEXEL :FORMAT 65665 :USE :TEXTURE :HOST "VK_FORMAT_R8_UNORM" :TRANSFORM :COPY :COST 8)
+[exit 0]

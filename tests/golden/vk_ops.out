@@ -15,6 +15,9 @@ clear-masked (aspects attachment mask r g b a depth stencil x y width height): w
   made by NIL
 flip (buffer address width height pitch format): writes ((flip buffer) (flip address) (flip width) (flip height) (flip pitch) (flip format) (flip serial))
   made by NIL
+texel (format address): a format primitive, matched per format for :texture :shadow (rsx_fmtdiff)
+vertex-element (format address): a format primitive, matched per format for :vertex (rsx_fmtdiff)
+write-back (format address): a format primitive, matched per format for :color :depth (rsx_fmtdiff)
 (draw :kind 0 :vertex-offset 0) -> (:OP DRAW :COMMAND "vkCmdDraw" :COST 4 :FIXES (:KIND 0 :VERTEX-OFFSET 0))
 (draw :kind 1) -> (:OP DRAW :COMMAND "vkCmdDrawIndexed" :COST 4 :FIXES (:KIND 1))
 (draw :kind 0 :vertex-offset 5) -> (:OP DRAW :COMMAND NIL :HOST :PRESENTER)

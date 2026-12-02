@@ -468,6 +468,24 @@
          ,@(if doc (cdr body) body)
          nil))))
 
+;; (defgfxread name ((param type) ...) "doc" body...): a primitive of the graphics
+;; machine that reads (guest memory, through the state's formats) rather than
+;; changes the state: the function (GFX-<NAME> gfx param...) -> BODY's value, its
+;; meaning. Its host side is matched per format (vk-op-plan's format operations).
+(defmacro defgfxread (name params &body body)
+  (let ((doc (and (stringp (car body)) (cdr body) (car body)))
+        (fn (gfx-sym 'gfx name)))
+    `(progn
+       (eval-when (:compile-toplevel :load-toplevel :execute)
+         (setq *gfx-ops* (append (remove ',name *gfx-ops* :key #'gop-name)
+                                 (list (make-gfx-op :name ',name :fn ',fn :params ',params :body ',body
+                                                    :writes nil :doc ,doc)))))
+       (defun ,fn (gfx ,@(mapcar #'first params))
+         ,@(and doc (list doc))
+         (declare (type gfx gfx) (ignorable gfx)
+                  ,@(mapcar (lambda (p) `(type ,(gfx-lisp-type (second p)) ,(first p))) params))
+         ,@(if doc (cdr body) body)))))
+
 (defgpu gfx :state gfx :doc "the abstract graphics machine every GPU, guest or host, is described by")
 
 (defgfxop draw ((kind (enum draw-kind)) (count u32) (instances u32) (first u32) (vertex-offset s32)

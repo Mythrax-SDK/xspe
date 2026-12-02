@@ -513,6 +513,88 @@
     ;; BITS * TOP rounded to single, then to the nearest integer (ties to even), saturated
     (min top (fcvt-to-int :f32 :rne (fmul :f32 :rne bits (int-to-f :f32 :rne top)) 0 #xFFFFFF))))
 
+(defun texfmt-uf-f32-bits (v mbits)
+  "the single-float bits of an unsigned small float V: a 5-bit exponent (bias 15) over MBITS of
+   mantissa (B10G11R11_UFLOAT's 11-bit and 10-bit fields)"
+  (declare (type u32 v) (type (unsigned-byte 5) mbits))
+  (let ((e (ldb (byte 5 mbits) v)) (m (ldb (byte mbits 0) v)))
+    (cond ((= e 31) (if (= m 0) #x7F800000 #x7FC00000))
+          ((/= e 0) (logior (ash (+ e 112) 23) (ash m (- 23 mbits))))
+          (t (f32-bits (/ (float m 1.0) (float (ash 1 (+ 14 mbits)) 1.0)))))))
+
+;;; ---- the canonical value of a texel (the format primitives' meaning) -----------------------------
+;;;
+;;; A texel's meaning is four single floats, r g b a: each channel's field
+;;; through its kind (unorm x / (2^n - 1), snorm, a float widened, an integer
+;;; as its value) or the channel's constant 0 or 1. A guest format's words
+;;; are read big-endian, a host's little-endian (as the repack plans read and
+;;; write them). DEFINE-TEXFMT-TEXEL makes TEXFMT-TEXEL over every format
+;;; registered by then: the Vulkan area calls it once the host formats are.
+
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defun texfmt-kind-value-form (value bits kind)
+    "a form for the canonical single-float bits of a field VALUE of BITS and KIND, or nil when
+     the kind has no canonical value here"
+    (let ((k (texfmt-kind-name kind)))
+      (cond ((member k '("UNORM" "SRGB") :test #'string=)
+             `(f32-bits (/ (float ,value 1.0) ,(float (1- (ash 1 bits)) 1.0))))
+            ((string= k "SNORM")
+             `(f32-bits (max -1.0 (/ (float (sext ,bits ,value) 1.0) ,(float (1- (ash 1 (1- bits))) 1.0)))))
+            ((member k '("UINT" "USCALED") :test #'string=) `(f32-bits (float ,value 1.0)))
+            ((member k '("SINT" "SSCALED") :test #'string=) `(f32-bits (float (sext ,bits ,value) 1.0)))
+            ((string= k "SFLOAT") (case bits (16 `(texfmt-f16-f32-bits ,value)) (32 value) (t nil)))
+            ((string= k "UFLOAT") (case bits (24 `(texfmt-f24-f32-bits ,value)) ((10 11) `(texfmt-uf-f32-bits ,value ,(- bits 5))) (t nil)))
+            (t nil))))
+
+  (defun texfmt-meaning-channels (f)
+    "F's channels as its meaning reads them: a depth/stencil format whose channels name none of
+     its fields (a host D16, D24S8...) has depth in r and stencil in g, as its view samples them"
+    (let ((names (mapcar (lambda (fl) (symbol-name (first fl))) (texfmt-fields f)))
+          (ch (tf-channels f)))
+      (if (and (member "D" names :test #'string=)
+               (notany (lambda (c) (and (symbolp c) (member (symbol-name c) names :test #'string=))) ch))
+          (list (first (find "D" (texfmt-fields f) :key (lambda (fl) (symbol-name (first fl))) :test #'string=))
+                (let ((sf (find "S" (texfmt-fields f) :key (lambda (fl) (symbol-name (first fl))) :test #'string=)))
+                  (if sf (first sf) 0))
+                0 1)
+          ch)))
+
+  (defun texfmt-texel-form (f ea)
+    "a form for the canonical value of the texel of F at guest address EA (a symbol), or nil"
+    (unless (or (tf-codec f) (notevery (lambda (w) (member (first w) '(8 16 32 64))) (tf-words f)))
+      (let* ((order (if (tf-host f) :le :be))
+             (vars (mapcar (lambda (w) (cons (first w) (gensym "W"))) (texfmt-word-offsets f)))
+             (channels
+               (mapcar (lambda (ch)
+                         (cond ((eql ch 0) 0)
+                               ((eql ch 1) #x3F800000)
+                               (t (let ((fl (texfmt-field f ch)))
+                                    (texfmt-kind-value-form (texfmt-field-value-form f ch vars)
+                                                            (second fl) (third fl))))))
+                       (texfmt-meaning-channels f))))
+        (unless (member nil channels)
+          `(let ,(mapcar (lambda (w v) `(,(cdr v) (mem-read ,(second w) (+ ,ea ,(first w)) ,order)))
+                         (texfmt-word-offsets f) vars)
+             (declare (ignorable ,@(mapcar #'cdr vars)))
+             (logior (ash ,(first channels) 96) (ash ,(second channels) 64) (ash ,(third channels) 32)
+                     ,(fourth channels))))))))
+
+(defmacro define-texfmt-texel ()
+  "TEXFMT-TEXEL and TEXFMT-TEXEL-P over every format registered so far"
+  (let ((entries (loop for f in *texfmts*
+                       for form = (texfmt-texel-form f 'ea)
+                       when form collect (list (tf-code f) form))))
+    `(progn
+       (defun texfmt-texel (code ea)
+         "the canonical value (r g b a single-float bits, r highest) of the texel of format CODE at
+          guest address EA; 0 for a format with none (a codec, a kind without one)"
+         (declare (type u32 code ea))
+         (case code ,@entries (otherwise 0)))
+       (defun texfmt-texel-p (code)
+         "1 when format CODE has a canonical texel value (TEXFMT-TEXEL)"
+         (declare (type u32 code))
+         (case code (,(mapcar #'first entries) 1) (otherwise 0))))))
+
 (defun texfmt-morton-2d (x y lw lh)
   "the Z-order index of texel (X, Y) of a 2^LW x 2^LH level"
   (declare (type (unsigned-byte 16) x y) (type (unsigned-byte 5) lw lh))

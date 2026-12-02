@@ -15,8 +15,12 @@
         ((consp x) (cons (names (car x)) (names (cdr x))))
         (t x)))
 (dolist (op *gfx-ops*)
-  (format t "~A ~A: writes ~A~%  made by ~S~%" (names (gop-name op)) (names (mapcar #'first (gop-params op)))
-          (names (gop-writes op)) (vk-op-commands (gop-name op))))
+  (let ((uses (cdr (assoc (symbol-name (gop-name op)) *vk-format-op-uses* :test #'string=))))
+    (if uses
+        (format t "~A ~A: a format primitive, matched per format for~{ ~(~S~)~} (rsx_fmtdiff)~%"
+                (names (gop-name op)) (names (mapcar #'first (gop-params op))) uses)
+        (format t "~A ~A: writes ~A~%  made by ~S~%" (names (gop-name op)) (names (mapcar #'first (gop-params op)))
+                (names (gop-writes op)) (vk-op-commands (gop-name op))))))
 (dolist (q (list (list 'draw :kind (gfx-code draw-kind direct) :vertex-offset 0)
                  (list 'draw :kind (gfx-code draw-kind indexed))
                  (list 'draw :kind (gfx-code draw-kind direct) :vertex-offset 5)

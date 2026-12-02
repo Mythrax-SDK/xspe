@@ -45,8 +45,13 @@ The graphics state is a machine, declared the way an ISA is:
 | `clear aspects attachment r g b a depth stencil x y width height` | a clear of a rectangle of the targets |
 | `clear-masked ... mask ...` | a clear of the colour channels in `mask` only |
 | `flip buffer address width height pitch format` | an image in guest memory shown: a display buffer |
+| `texel format address` | a texture's texel, read through its format: its canonical value |
+| `vertex-element format address` | a vertex attribute's element, read through its format |
+| `write-back format address` | a target's pixel, stored in guest memory, as the guest reads it back |
 
 A guest front calls the operations: the RSX's draw, clear and flip methods, the PS1 GPU's and the GS's primitives. A host command whose `defvk` calls one makes that operation, with the parameters its call fixes. `vkCmdDraw` is a `draw` of kind `direct` and vertex offset 0. `vkCmdDrawIndexed` is one of kind `indexed`. `vkCmdClearAttachments` and `vkCmdBeginRendering` (a load op) make a `clear`. `(vk-op-plan 'draw :kind k ...)` in `src/isa/vk/cost.lisp` picks the cheapest such command. An operation that no command makes (`flip`, `clear-masked`) is the presenter's own, at run time.
+
+The last three are the format primitives (`defgfxread`: they read, through a format, and change nothing). Their meaning is a texel's canonical value, four single floats r g b a: each channel's field through its kind, or the channel's constant (`texfmt-texel`, made once every format is registered). Each one is matched per guest format at build time, for its uses: texel for `:texture` and `:shadow`, vertex-element for `:vertex`, write-back for `:color` and `:depth`. The match picks the Vulkan format and the transform (a copy, a byte swap or a repack) by cost, through `vk-plan`, which `vk-op-plan 'texel :format code` returns. rsx_fmtdiff runs every RSX plan against the meaning: random guest texels through the transform, both sides read as canonical values, the host's through the view swizzle. A unorm or snorm that a plan widens or narrows may be one host step off.
 
 ## The model
 

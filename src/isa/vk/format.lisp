@@ -178,6 +178,30 @@
 
 ;;; ---- the run-time forms ---------------------------------------------------------------------------
 
+;;; ---- the format primitives -------------------------------------------------------------------
+;;; Every format is registered now (the guests' before this file, the
+;;; hosts' above): the graphics machine's format primitives get their
+;;; meaning, the canonical value of a texel (src/core/texfmt.lisp). Each is
+;;; matched per format at build time by VK-PLAN for its uses (VK-OP-PLAN,
+;;; cost.lisp): texel for :texture and :shadow, vertex-element for :vertex,
+;;; write-back (a target's pixel as the guest reads it back) for :color and
+;;; :depth. tests/isa/vk/fmtdiff.lisp runs every plan against the meaning.
+
+(define-texfmt-texel)
+
+(defgfxread texel ((format u32) (address u32))
+  "the texel of guest format FORMAT at ADDRESS as a texture unit reads it: its canonical value"
+  (texfmt-texel format address))
+
+(defgfxread vertex-element ((format u32) (address u32))
+  "the vertex attribute element of guest format FORMAT at ADDRESS: its canonical value"
+  (texfmt-texel format address))
+
+(defgfxread write-back ((format u32) (address u32))
+  "a render target's pixel of guest surface format FORMAT, stored at ADDRESS, as the guest
+   reads it back: its canonical value"
+  (texfmt-texel format address))
+
 (defmacro vk-plan-case (code use fn &optional (otherwise 0))
   "a CASE over the guest codes of USE: (funcall FN guest plan) for each that has a host plan"
   `(case ,code
