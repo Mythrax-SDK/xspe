@@ -1,0 +1,9 @@
+flr, add: R2.x = (FADD :F32 :RNE R0.X (LOGXOR (FROUND-INT :F32 :RDN R0.X) 2147483648))
+  cover cost 16006 ops ((GLSL "Floor") "OpFSub")
+frc: R2.x = (FSUB :F32 :RNE R0.X (FROUND-INT :F32 :RDN R0.X))
+  cover cost 16006 ops ((GLSL "Floor") "OpFSub")
+the same host operations: yes
+64 random R0: 0 lanes differ from the interpreter
+x + floor(x) as x - floor(x): refused, at x 80000000
+a + -b = a - b for any a, b (every pair of special values): holds
+[exit 0]
