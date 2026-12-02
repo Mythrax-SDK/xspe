@@ -17,8 +17,7 @@
  * the immediate. The operands are registers 0, 1, 2 holding a, b, c: the
  * destination register 0, the sources from register 1 (from 0 for a VEX
  * form whose destination is not a source: VCMPSD's xmm1 xmm1 xmm2). The FMA
- * forms are 213: the compiler's choice for an intrinsic whose operands
- * arrive in xmm0-xmm2.
+ * forms are 213, written as the instruction (see FMA below).
  *
  * usage: fpdiff CASES-PER-FORM SEED
  */
@@ -89,14 +88,17 @@ PD(sqrtsd, _mm_sqrt_sd(a, b)) PD(sqrtpd, ((void)a, _mm_sqrt_pd(b))) PD(minsd, _m
 PD(minpd, _mm_min_pd(a, b)) PD(maxpd, _mm_max_pd(a, b))
 PS(sqrtss, _mm_move_ss(a, _mm_sqrt_ss(b))) PS(sqrtps, ((void)a, _mm_sqrt_ps(b))) PS(minss, _mm_min_ss(a, b))
 PS(maxss, _mm_max_ss(a, b)) PS(minps, _mm_min_ps(a, b)) PS(maxps, _mm_max_ps(a, b))
-PD(fmadd213sd, _mm_fmadd_sd(a, b, c)) PD(fmsub213sd, _mm_fmsub_sd(a, b, c)) PD(fnmadd213sd, _mm_fnmadd_sd(a, b, c))
-PD(fnmsub213sd, _mm_fnmsub_sd(a, b, c)) PD(fmadd213pd, _mm_fmadd_pd(a, b, c)) PD(fmsub213pd, _mm_fmsub_pd(a, b, c))
-PD(fnmadd213pd, _mm_fnmadd_pd(a, b, c)) PD(fnmsub213pd, _mm_fnmsub_pd(a, b, c))
-PD(fmaddsub213pd, _mm_fmaddsub_pd(a, b, c)) PD(fmsubadd213pd, _mm_fmsubadd_pd(a, b, c))
-PS(fmadd213ss, _mm_fmadd_ss(a, b, c)) PS(fmsub213ss, _mm_fmsub_ss(a, b, c)) PS(fnmadd213ss, _mm_fnmadd_ss(a, b, c))
-PS(fnmsub213ss, _mm_fnmsub_ss(a, b, c)) PS(fmadd213ps, _mm_fmadd_ps(a, b, c)) PS(fmsub213ps, _mm_fmsub_ps(a, b, c))
-PS(fnmadd213ps, _mm_fnmadd_ps(a, b, c)) PS(fnmsub213ps, _mm_fnmsub_ps(a, b, c))
-PS(fmaddsub213ps, _mm_fmaddsub_ps(a, b, c)) PS(fmsubadd213ps, _mm_fmsubadd_ps(a, b, c))
+/* The FMA forms by the instruction itself, not the intrinsic: which of 132,
+ * 213 and 231 an intrinsic becomes is the compiler's choice (clang takes 213
+ * for operands in xmm0-xmm2, gcc 132), and of two NaN operands the form's
+ * operand order says which is returned */
+#define FMA(type, name) static type name(type a, type b, type c) 	{ __asm__("v" #name " %2, %1, %0" : "+x"(a) : "x"(b), "x"(c)); return a; }
+FMA(__m128d, fmadd213sd) FMA(__m128d, fmsub213sd) FMA(__m128d, fnmadd213sd) FMA(__m128d, fnmsub213sd)
+FMA(__m128d, fmadd213pd) FMA(__m128d, fmsub213pd) FMA(__m128d, fnmadd213pd) FMA(__m128d, fnmsub213pd)
+FMA(__m128d, fmaddsub213pd) FMA(__m128d, fmsubadd213pd)
+FMA(__m128, fmadd213ss) FMA(__m128, fmsub213ss) FMA(__m128, fnmadd213ss) FMA(__m128, fnmsub213ss)
+FMA(__m128, fmadd213ps) FMA(__m128, fmsub213ps) FMA(__m128, fnmadd213ps) FMA(__m128, fnmsub213ps)
+FMA(__m128, fmaddsub213ps) FMA(__m128, fmsubadd213ps)
 /* the immediate of a form that has one (a constant in its intrinsic: a switch over every value) */
 static int g_imm;
 #define C1(e, i) case i: return e(i);
