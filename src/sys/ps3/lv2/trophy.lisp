@@ -197,8 +197,34 @@
           ;; no trophies: every id is out of range
           (t sce_np_trophy_error_invalid_trophy_id))))
 
+;; SceNpTrophyGameDetails: five counts, title[128], description[1024],
+;; reserved[4]; SceNpTrophyGameData: five counts; SceNpTrophyFlagArray:
+;; 128 bits (RPCS3's sceNpTrophy.h [RPCS3], facts only)
+(defconstant np-trophy-game-details-size (+ 20 128 1024 4))
+(defconstant np-trophy-game-data-size 20)
+(defconstant np-trophy-flag-array-size 16)
+
+(defhle "sceNpTrophy" "sceNpTrophyGetGameInfo" ((context u32) (handle u32) (details u32) (data u32))
+  (let ((e (trophy-check context handle)))
+    (cond ((/= e cell_ok) e)
+          ((/= (aref *trophy-context* (- context 1)) 2) sce_np_trophy_error_context_not_registered)
+          ((and (= details 0) (= data 0)) sce_np_trophy_error_invalid_argument)
+          ;; no trophies, none unlocked
+          (t (when (/= details 0) (guest-fill details np-trophy-game-details-size 0))
+             (when (/= data 0) (guest-fill data np-trophy-game-data-size 0))
+             cell_ok))))
+
+(defhle "sceNpTrophy" "sceNpTrophyGetTrophyUnlockState" ((context u32) (handle u32) (flags u32) (count u32))
+  (if (or (= flags 0) (= count 0))
+      sce_np_trophy_error_invalid_argument
+      (let ((e (trophy-check context handle)))
+        (cond ((/= e cell_ok) e)
+              (t (guest-fill flags np-trophy-flag-array-size 0)
+                 (mem-write 32 count 0)
+                 cell_ok)))))
+
 (defhle-todo "sceNpTrophy"
-  "sceNpTrophyGetGameProgress" "sceNpTrophySetSoundLevel" "sceNpTrophyGetGameInfo"
-  "sceNpTrophyGetGameDetails" "sceNpTrophyGetLatestTrophies" "sceNpTrophyGetTrophyUnlockState"
+  "sceNpTrophyGetGameProgress" "sceNpTrophySetSoundLevel"
+  "sceNpTrophyGetGameDetails" "sceNpTrophyGetLatestTrophies"
   "sceNpTrophyGetUserInfo" "sceNpTrophyGetTrophyIcon" "sceNpTrophyGetTrophyDetails"
   "sceNpTrophyGetTrophyInfo" "sceNpTrophyGetGameIcon" "sceNpTrophyNetworkSync")

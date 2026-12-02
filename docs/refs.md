@@ -366,7 +366,9 @@ code is never translated or copied. Cite the file and the commit.
     `cellNetCtl.h`;
   * sceNp and sceNpCommerce2 offline (src/sys/ps3/lv2/np.lisp):
     `Modules/sceNp.cpp`, `sceNp.h`, `Modules/sceNpCommerce2.cpp`,
-    `sceNpCommerce2.h`.
+    `sceNpCommerce2.h`;
+  * sceNpTrophy's game info and unlock state (src/sys/ps3/lv2/trophy.lisp):
+    `Modules/sceNpTrophy.cpp`, `sceNpTrophy.h`.
 
   The RSX programs (src/isa/rsx/vp.lisp, fp.lisp,
   src/isel/rsxspvt.lisp): the vertex program's word layout and opcodes

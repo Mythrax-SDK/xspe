@@ -31,6 +31,7 @@ ok bad signature
 ok context
 ok handle
 ok unlock before register
+ok game info before register
 ok status callback args
 ok status callback args
 ok status callback args
@@ -40,6 +41,11 @@ ok registered
 ok disk space
 ok no trophies
 ok unknown context
+ok game info
+ok game info, nothing to fill
+ok unlock state
+ok unlock state, no flags
+ok unlock state, unknown handle
 ok aborted
 ok term
 [exit 0]
