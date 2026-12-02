@@ -31,6 +31,7 @@ is `src/sys/ps3/present.lisp` (the RSX's events to the presenter).
 | `kbmouse.lisp` | cellKb and cellMouse (sys_io): no keyboard or mouse connected |
 | `rtc.lisp` | cellRtc: the current clock, ticks and dates, time_t, weekdays |
 | `net.lisp` | sys_net (libnet) and cellNetCtl: no network, the state Disconnected |
+| `np.lisp` | sceNp and sceNpCommerce2: signed out of PSN (SCE_NP_MANAGER_STATUS_OFFLINE) |
 | `dispatch.lisp` | generated `hle-call`, `hle-call-index`, `hle-resolve`, `hle-find-module`, `lv2-syscall`; `hle-reset`. Loads last. |
 
 ## ABI

@@ -1,0 +1,13 @@
+ok np status before init
+ok commerce2 before np
+ok np pool too small
+ok np no pool
+ok np init
+ok np init twice
+ok offline
+ok commerce2 init
+ok commerce2 init twice
+ok commerce2 term
+ok np term
+ok np term twice
+[exit 0]

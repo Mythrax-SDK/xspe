@@ -363,7 +363,10 @@ code is never translated or copied. Cite the file and the commit.
     (the tick and its Unix epoch, `CellRtcDateTime`, the checks);
   * libnet and cellNetCtl with no network (src/sys/ps3/lv2/net.lisp):
     `Modules/sys_net_.cpp`, `sys_net_.h`, `Modules/cellNetCtl.cpp`,
-    `cellNetCtl.h`.
+    `cellNetCtl.h`;
+  * sceNp and sceNpCommerce2 offline (src/sys/ps3/lv2/np.lisp):
+    `Modules/sceNp.cpp`, `sceNp.h`, `Modules/sceNpCommerce2.cpp`,
+    `sceNpCommerce2.h`.
 
   The RSX programs (src/isa/rsx/vp.lisp, fp.lisp,
   src/isel/rsxspvt.lisp): the vertex program's word layout and opcodes
