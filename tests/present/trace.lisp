@@ -12,6 +12,6 @@
       *present-trace* t)
 (main)
 (let ((g (vkm-gfx *model*)))
-  (format t "model: clears ~D draws ~D, last draw count ~D first ~D, topology ~D, pipeline ~D~%"
+  (format t "model: clears ~D draws ~D, last draw count ~D first ~D, topology ~D, pipeline ~D, depth format ~D~%"
           (gfx-clear-serial g) (gfx-draw-serial g) (gfx-draw-count g) (gfx-draw-first g)
-          (gfx-primitive-topology g) (gfx-pipeline-handle g)))
+          (gfx-primitive-topology g) (gfx-pipeline-handle g) (gfx-depth-target-format g)))

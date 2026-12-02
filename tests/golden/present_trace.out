@@ -127,5 +127,5 @@ vkDestroyShaderModule 14578126 403726926676 null
 vkDestroyShaderModule 14578126 403726926200 null
 vkDestroyShaderModule 14578126 403726926112 null
 vkp close
-model: clears 1 draws 2, last draw count 6 first 0, topology 3, pipeline 1
+model: clears 1 draws 2, last draw count 6 first 0, topology 3, pipeline 1, depth format 0
 [exit 0]

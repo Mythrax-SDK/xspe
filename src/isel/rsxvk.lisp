@@ -155,7 +155,10 @@
       (unless (= (present-vertex-input p rsx pg last) 0)
         (return-from present-draw (present-skip p 3)))
       (dotimes (i 8)
-        (setf (gfx-ref pg color-target i format) (present-surface-vk-format (gfx-ref g color-target i format)))))
+        (setf (gfx-ref pg color-target i format) (present-surface-vk-format (gfx-ref g color-target i format))))
+      ;; the depth target's too: the pipeline's rendering formats are VkFormats, the state's the guest's
+      (setf (gfx-ref pg depth-target format) (present-surface-vk-format (gfx-ref g depth-target format))
+            (gfx-ref pg depth-target stencil-format) (present-surface-vk-format (gfx-ref g depth-target stencil-format))))
     (progn
       (setf (gfx-ref pg program vertex) (psh-vs *present-shaders*)
             (gfx-ref pg program fragment) (psh-fs *present-shaders*)
