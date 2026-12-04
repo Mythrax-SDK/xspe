@@ -18,6 +18,22 @@
 ;;;; flags), and its 0-to-1 transition raises IRQ3. MADR ends as the
 ;;;; manual says: unchanged in SyncMode 0, past the data in 1, the end
 ;;;; marker in 2.
+;;;;
+;;;; Who waits for the completion ("CPU Operation during DMA"): "Any read
+;;;; access from RAM or I/O registers ... will stall the CPU until the DMA
+;;;; is finished", and "the CPU operation resumes during periods when DMA
+;;;; gets interrupted (ie. after SyncMode 1 blocks, after SyncMode 2 list
+;;;; entries) (or in SyncMode 0 with Chopping enabled)". So a burst
+;;;; (SyncMode 0 without chopping, CHCR.8) has no such period: the CPU's
+;;;; next fetch from RAM waits for its end, the machine's clock is moved
+;;;; on by the transfer's cycles when it starts, and the transfer is
+;;;; complete before the next instruction. A console reads CHCR 00000002h
+;;;; in the instruction after it started an OTC transfer of 8000h words
+;;;; ([PS1TESTS] dma/otc-test, testOtcControlBitsAfterTransfer). The
+;;;; instructions that a console can run from its cache during a burst
+;;;; are not described (the machine has no instruction cache). The other
+;;;; transfers complete at an event, with the CPU running: their periods
+;;;; are not described either.
 
 (in-package :sys.ps1)
 
@@ -174,14 +190,27 @@
          (= (aref *dma-done-at* ch) ev-never)
          (or (/= ch 1) (mdec-dma-ready (dma-words 1))))))
 
+(defun dma-burst-p (ch)
+  "channel CH's transfer is a burst that nothing interrupts: SyncMode 0 without chopping (CHCR.8)"
+  (declare (type u8 ch))
+  (let ((c (aref *dma-chcr* ch)))
+    (and (= (bit-field c 9 2) 0) (not (logbitp 8 c)))))
+
 (defun dma-kick (ch)
-  "start channel CH's transfer if it is due"
+  "start channel CH's transfer if it is due. The CPU waits for the end of a burst: the clock moves on by its
+   cycles, and it completes here. Another transfer completes at its event"
   (declare (type u8 ch))
   (when (dma-start-p ch)
     (setf (aref *dma-chcr* ch) (logand (aref *dma-chcr* ch) (lognot #x10000000)))
-    (let ((n (dma-run ch)))
-      (setf (aref *dma-done-at* ch) (+ *now* (max *dma-min-cycles* n)))
-      (dma-schedule)))
+    (let* ((burst (dma-burst-p ch)) (n (dma-run ch)) (cycles (max *dma-min-cycles* n)))
+      (declare (type u64 n cycles))
+      (if burst
+          (progn
+            (setq *now* (+ *now* cycles))
+            (dma-finish ch))
+          (progn
+            (setf (aref *dma-done-at* ch) (+ *now* cycles))
+            (dma-schedule)))))
   nil)
 
 (defun dma-read (a)
