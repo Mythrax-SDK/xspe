@@ -6,7 +6,7 @@
 ;;;;  - it stores a word in RAM and reads it back through kseg1 and through
 ;;;;    the RAM's mirror at 2 MiB, and a word through the scratchpad;
 ;;;;  - it reads a register that is not modelled, and writes and reads the
-;;;;    SPU2's, outside the registers described (each reads 0, counted);
+;;;;    CDVD drive's, outside the registers described (each reads 0, counted);
 ;;;;  - it unmasks line 3, sets I_CTRL and SR's IEc and Im2, and spins until
 ;;;;    the handler of line 3 has run: the test raises the line while it
 ;;;;    spins; the kernel clears the line in I_STAT and calls its handler (a
@@ -41,7 +41,7 @@
      (lui 9 #xA003) (lw 10 0 9) (sll 0 0 0) (sw 10 4 8)   ; through kseg1
      (lui 9 #x0023) (lw 10 0 9) (sll 0 0 0) (sw 10 8 8)   ; through the mirror at 2 MiB
      (lui 9 #x1F80) (sw 5 #x10 9) (lw 10 #x10 9) (sll 0 0 0) (sw 10 12 8)   ; the scratchpad
-     (lui 11 #x1F90) (sh 10 #x19A 11) (lhu 10 #x344 11) (sll 0 0 0)   ; the SPU2's, outside the registers described
+     (lui 11 #x1F40) (sb 10 #x2004 11) (lbu 10 #x2005 11) (sll 0 0 0)   ; the CDVD drive's, outside the registers described
      (lui 9 #x1F80) (lw 10 #x1450 9) (sll 0 0 0)      ; a register not modelled
      (ori 9 9 #x1070)                                 ; t1 = I_STAT
      (addiu 10 0 8) (sw 10 4 9)                       ; I_MASK: line 3
@@ -80,7 +80,7 @@
   (check "RAM, through kseg1, through the mirror"
          (list (iop-ram #x30000) (iop-ram #x30004) (iop-ram #x30008)) '(#x12345678 #x12345678 #x12345678))
   (check "the scratchpad" (list (iop-ram #x3000C) (ram-read32 (+ +iop-spr-flat+ #x10))) '(#x9ABCDEF0 #x9ABCDEF0))
-  (check "a register not modelled, and a write and a read of the SPU2's: counted" *iop-io-unknown* 3)
+  (check "a register not modelled, and a write and a read of the CDVD drive's: counted" *iop-io-unknown* 3)
   (check "the handler ran once with its argument" (list (iop-ram #x30020) (iop-ram #x30024)) '(1 #xABCD))
   (check "interrupts taken, line 3 cleared" (list *iop-intrs* *iop-istat*) '(1 0))
   (check "the program's registers kept across the interrupt" (iop-ram #x30018) #x55)

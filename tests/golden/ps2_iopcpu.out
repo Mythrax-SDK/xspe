@@ -1,12 +1,12 @@
-iop: a write to the register 1F90019A, not modelled: kept nowhere
-iop: a read of the register 1F900344, not modelled: it reads 0
+iop: a write to the register 1F402004, not modelled: kept nowhere
+iop: a read of the register 1F402005, not modelled: it reads 0
 iop: a read of the register 1F801450, not modelled: it reads 0
 ok spinning, not stopped
 iop: syscall 00123 at 8002008C: the kernel here takes no call that way
 ok back to the kernel with 77
 ok RAM, through kseg1, through the mirror
 ok the scratchpad
-ok a register not modelled, and a write and a read of the SPU2's: counted
+ok a register not modelled, and a write and a read of the CDVD drive's: counted
 ok the handler ran once with its argument
 ok interrupts taken, line 3 cleared
 ok the program's registers kept across the interrupt
