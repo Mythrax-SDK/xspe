@@ -9,8 +9,9 @@
 ;;;; the timers' compares and overflows (io.lisp) and the kernel's alarms.
 ;;;; The EE runs in slices that end at the next event, at a syscall or an
 ;;;; exception; between slices interrupts are taken (kern.lisp) and the
-;;;; IOP's queued answers delivered (iop.lisp). With no thread ready and no
-;;;; handler running, the clock jumps to the next event.
+;;;; IOP's queued answers delivered (iop.lisp). While an INTC line waits for
+;;;; its interrupt (io.lisp), a slice is one instruction. With no thread
+;;;; ready and no handler running, the clock jumps to the next event.
 
 (in-package :sys.ps2)
 
@@ -29,7 +30,8 @@
 (defparameter *run-stop* 0)               ; 0 running, 1 exit, 2 exception, 3 deadlock
 
 (defun next-event ()
-  (min *next-vblank* *next-vblank-end* (timers-next-event) (alarm-next-due)))
+  (min *next-vblank* *next-vblank-end* (timers-next-event) (alarm-next-due)
+       (if (intc-waiting-p) *intc-due* #xFFFFFFFFFFFFFFFF)))
 
 (defun vblank-start ()
   (intc-raise 2)
@@ -79,7 +81,10 @@
     (if (or (/= *cur* 0) (= *in-irq* 1))
         (let* ((ev (min (next-event) until))
                (room (if (> ev *ee-cycles*) (floor (- ev *ee-cycles*) +ee-cpi+) 0))
-               (n (max 1 (min +slice+ room (if (= insns-limit 0) +slice+ (max 1 (- insns-limit *ee-insns*))))))
+               ;; one instruction at a time while INT0 waits: a read of I_STAT may bring it forward (io.lisp)
+               (n (if (intc-waiting-p)
+                      1
+                      (max 1 (min +slice+ room (if (= insns-limit 0) +slice+ (max 1 (- insns-limit *ee-insns*)))))))
                (ran (isa.mips::r5900-run *ee* #xFFFFFFFF n)))
           (setq *ee-insns* (+ *ee-insns* ran) *ee-cycles* (+ *ee-cycles* (* ran +ee-cpi+)))
           (let ((exc (mips-exc *ee*)))

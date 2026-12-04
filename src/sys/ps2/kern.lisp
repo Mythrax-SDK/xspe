@@ -385,7 +385,7 @@
           (irq-begin 2 ch)
           (return-from kern-interrupts t)))))
   (let ((pending (logand *intc-stat* *intc-mask*)))
-    (unless (= pending 0)
+    (unless (or (= pending 0) (< *ee-cycles* *intc-due*))
       (let ((l (intc-pick pending)))
         (setq *intc-stat* (logand *intc-stat* (lognot (ash 1 l))))
         (irq-begin 1 l)

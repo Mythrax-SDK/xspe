@@ -1,0 +1,69 @@
+ok the disc opens
+ok the initialisation is answered
+ok init, 8 bytes: the version and four dots
+ok 1000: no answers' buffer
+ok the initialisation is answered
+ok init, 4 bytes: the version alone
+ok 1000: open: a descriptor
+ok 1000: read 16
+ok 1000: the bytes read
+ok 1000: lseek to 2040
+ok 1000: read 16 across the sector
+ok 1000: the bytes across
+ok 1000: lseek 100 before the end
+ok 1000: read past the end: what is left
+ok 1000: getstat
+ok 1000: the stat: mode, attribute, size
+ok 1000: close
+ok 1000: read after close
+ok 1000: open a missing file
+ok 2100: open: a descriptor
+ok 2100: read 16
+ok 2100: the bytes read
+ok 2100: lseek to 2040
+ok 2100: read 16 across the sector
+ok 2100: the bytes across
+ok 2100: lseek 100 before the end
+ok 2100: read past the end: what is left
+ok 2100: getstat
+ok 2100: the stat: mode, attribute, size
+ok 2100: close
+ok 2100: read after close
+ok 2100: open a missing file
+ok the initialisation is answered
+ok 2800: init gives the answers' buffer
+ok 2800: the buffer taken
+ok 2800: open answers 1 at once
+ok 2800: open's answer: semaphore, command, result pointer and size, descriptor, 3 zeros
+ok 2800: a SIF command #x80000011, a header alone
+ok 2800: read answers 1
+ok 2800: read's answer: 16 bytes
+ok 2800: the bytes read
+ok 2800: lseek's answer: the position
+ok 2800: the bytes across the sector
+ok 2800: getstat's answer: 0, the stat buffer, mode, attribute, size, then zeros
+ok 2800: the stat buffer itself untouched (the EE's library copies the answer)
+ok 2800: getstat of a missing file
+ok 2800: close's answer
+fileio: command 9 has no HLE: it answers -1
+ok 2800: dopen has no HLE: -1, counted
+ok 2800: said once, counted again
+ok 2800: every command told the EE
+ok before a reset, LOADFILE answers the console's own
+ok reset: FILEIO's string in the image, across a sector, over its name
+ok the initialisation is answered
+ok init answers the new version
+ok LOADFILE: its own ident in the image
+ok 2810: the answers' buffer taken
+ok reset: no string, the name: 255 is 2550
+ok LOADFILE: no ident, the name
+ok a reset forgets the answers' buffer
+ok reset: the name, 16 is 1600
+ok reset: the name, DNAS300 is 3000
+ok reset: an image not on the disc, its name
+ok another command to address 0: no reset
+iop: reset with cdrom0:\IOP\OTHER.IMG;1: no FILEIO version in the image or its name: FILEIO is the console's own, version 1000
+ok reset: no version anywhere, the console's FILEIO
+ok LOADFILE: the console's own
+ok reset: no image, the console's FILEIO
+[exit 0]

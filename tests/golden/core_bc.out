@@ -1,0 +1,9 @@
+ok BC1 four colours: index 0, 1, 2, 3
+ok BC1: texel (1, 3) is index 1
+ok BC1 three colours: index 2 the midpoint, index 3 transparent black
+ok BC1 green: indices 2 and 3
+ok BC2 alpha 0, 7, 15
+ok BC2 colour index 3 in four colours
+ok BC3 eight alphas: indices 0 to 7
+ok BC3 six alphas, then 0 and 255
+[exit 0]

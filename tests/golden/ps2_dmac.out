@@ -1,0 +1,10 @@
+ok at boot, no channel selected: 1
+ok at boot, D_CTRL: DMAE
+ok VIF0 selected, its CIS clear: 0
+ok VIF0's transfer done, CIS set: 1
+ok VIF1 selected too, its CIS clear: 0
+ok back to VIF0 alone: 1
+ok VIF0's CIS cleared: 0
+ok held by CPND: not done, 0
+ok CPND cleared: the transfer ran, 1
+[exit 0]

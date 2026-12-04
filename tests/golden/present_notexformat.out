@@ -1,0 +1,7 @@
+ok DXT1 has no Vulkan format under the spec's limits, so it is decoded
+ok an RSX code that is no format has neither
+present: texture format rsx-tex-dxt1 (#x10086) sampled has no Vulkan format under this build's limits (XSPE_VK_LIMITS=spec: what every device has, no BC); its blocks are decoded on the CPU into R8G8B8A8_UNORM
+present: texture format ? (#x1008A) sampled has no Vulkan format under this build's limits (XSPE_VK_LIMITS=spec: what every device has, no BC); drawn without it, and counted in the status line
+ok a texture of no format gives no image
+ok two BC textures decoded and one without a format, two formats said
+[exit 0]

@@ -76,7 +76,11 @@
   nil)
 
 (defun isa.vu:vif-mskpath3 (v on)
-  (declare (type isa.vu:vif v) (type (unsigned-byte 1) on) (ignore v on))
+  "VIF1's MSKPATH3 masks PATH3 or lets it go (dmac.lisp: a GIF channel that waited starts once VIF1's transfer
+   ends); VIF0 has no such command"
+  (declare (type isa.vu:vif v) (type (unsigned-byte 1) on))
+  (when (= (isa.vu:vif-id v) 1)
+    (setq *m3p* on))
   nil)
 
 (defun isa.vu:vu-xtop (cpu which)

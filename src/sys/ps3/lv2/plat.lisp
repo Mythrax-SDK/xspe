@@ -24,9 +24,9 @@
 (defconstant vblank-hz 60)
 (defconstant handler-stack-size #x4000)
 
-(declaim (type (unsigned-byte 64) *plat-vblanks*) (type (unsigned-byte 32) *plat-handler*))
+(declaim (type (unsigned-byte 64) *plat-vblanks*))
 (defparameter *plat-vblanks* 0)       ; vblanks raised since the reset
-(defparameter *plat-handler* 64)      ; the slot of the running handler thread (64: none)
+;; *plat-handler*, the slot of the running handler thread, is thread.lisp's: the thread's end clears it
 
 (defun plat-reset ()
   (setq *plat-vblanks* 0 *plat-handler* ppu-thread-max))
@@ -71,10 +71,8 @@
                 slot))))))
 
 (defun plat-handlers ()
-  "start the next owed handler call when none is running"
-  (when (and (< *plat-handler* ppu-thread-max)
-             (= (aref *thr-state* *plat-handler*) thread-free))
-    (setq *plat-handler* ppu-thread-max))
+  "start the next owed handler call when none is running (the running one's
+   end is its thread's: thread-release)"
   (when (= *plat-handler* ppu-thread-max)
     (let ((opd (gcm-next-handler)))
       (unless (= opd 0)

@@ -1,0 +1,721 @@
+cut after 60000000000 instructions, 720 cases reported, the last one last
+pass selfcheck: integer arithmetic
+pass selfcheck: ulp neighbours are one apart
+pass selfcheck: ulp zero tolerance rejects a neighbour
+pass selfcheck: the ulp measure counts one between neighbours
+pass selfcheck: three units below a power of two is six representable values
+pass selfcheck: and the seventh is outside it
+pass selfcheck: three units above a power of two is three representable values
+pass selfcheck: signed zeroes compare equal
+pass selfcheck: nan never compares equal
+pass selfcheck: no budget is large enough to accept a nan
+pass selfcheck: absolute tolerance accepts within
+pass selfcheck: absolute tolerance rejects beyond
+pass selfcheck: absolute tolerance never accepts a nan
+pass selfcheck: absolute tolerance is symmetric
+pass selfcheck: channel threshold accepts within
+pass selfcheck: channel threshold rejects beyond
+pass support: a case name becomes the file name it reads like
+pass support: punctuation and case leave the file name alone
+pass support: a name with nothing usable in it still names a file
+pass support: two names that agree for longer than a stem still get one each
+pass support: a name with no room for its number gives characters up instead
+pass support: a case named after another's expected picture does not land on it
+pass support: and not the other way round either
+pass support: a hundred cases spelling one name never share a file
+pass support: a root too long to hold whole is refused and nothing is written
+pass support: a root that fits is taken
+pass support: there is a corner of the memory card to write in and read back
+pass support: a picture is written where the line says it is
+pass support: a colour picture keeps no raw file beside it
+pass support: the picture parses back as the image its header claims
+pass support: the picture holds the bytes the readback handed over
+pass support: the expected picture holds what the judge expected
+pass support: the diff picture is three colours deep and no more
+pass support: the diff carries the judge's verdict, not a comparison of two images
+pass support: a root as long as one can be still reads back what it wrote
+pass support: a pixel no judge looked at is not drawn as one it accepted
+pass support: a picture the judge keeps itself is written whole, whatever its size, and not kept for the screens
+pass support: a picture of bit patterns keeps the bytes beside it
+pass support: the raw file is every byte the target held and nothing more
+pass support: two case names that spell one file name get a file each
+pass support: a passing case leaves no picture unless one was asked for
+pass support: a case with no picture reports the line it always did
+pass support: a case with pictures names them at the end of its own line
+pass support: a case that says where its expected value comes from says it after its tier
+pass support: a line says what its case said its expected value comes from, else its suite's source, and nothing when it compares nothing
+pass support: a skip is its own result and the summary counts it apart
+pass support: a run under way says its report is still open
+pass support: a line too big for its buffer comes back whole or not at all
+pass support: the longest line a case can make still fits the buffer it is given
+pass support: the pad is waited for until it answers and then not at all
+pass support: the detailed screen leaves by itself when nothing is pressed
+pass support: holding the button asks for the detailed mode and never cancels it
+pass support: the word stress, and nothing else, asks for the stress cases
+pass support: the word fatal changes nothing, and the mode line says so once
+pass support: the word listen asks for the listening sequence and the audio family
+pass support: the word noprogress turns the running screen off and nothing else
+pass support: the word nowindow keeps the mod's window closed and nothing else
+pass support: the mode file is read a whole word at a time
+pass support: the report says what the mode file was and what was not understood
+pass support: a label in the mode file names the run's folder, and a bad one is refused
+pass support: the words game and frames=<n> run the scene and set its frames, and a bad number says the one it keeps
+pass support: each level=<n> adds a level of the Wimsy scene, and a bad one says the levels the run has
+pass support: the game level's shape takes each key's range or words, and a bad value says the one in effect
+pass support: the word vram=<MiB> says the machine's graphics memory, and a bad number says the one it keeps
+pass support: machine= names the run's machine and its version, and a bad one says the machine in effect
+pass support: skip= names the suites a run leaves out, and a bad one says the suites in effect
+pass support: all runs every family but pad, nvn, demo, music and pace, which named beside it add theirs
+pass support: the word demo runs the demo family, only when named, and all leaves it out
+pass support: the word hooks asks the services through the SDK's functions, a word of the key
+pass support: the widest mode goes into the journal whole and a launch goes on in it
+pass support: libc, jni and framework are words, and each frontend runs its own families
+pass support: the runner names its files under a frontend's root, and refuses one too long
+pass support: a card an edenprobe build left runs from its folder whole until an Amberlith build has run on it
+pass support: the diff panel puts the judge's colours where the pixels were
+pass support: a scaled up pixel is one colour and not an average
+pass support: a failed case shouts its verdict on the heading and a passing one does not
+pass support: the three colours of a verdict are named under the pictures
+pass support: all four colours of a verdict are named under the pictures
+pass support: the two panels show two pictures and not one twice
+pass support: the screens gather the cases into their suites, families in the order the run met them
+pass support: every case the run has reported is on record for the screens, or none is
+pass support: every suite a run reports is shown under its own family
+pass support: a kept case holds what a reader of its line gets back, and no more
+pass support: the walk from the overview to a case and back lands where it should
+pass support: a frame is owed until one is drawn, and not again until something moves
+pass support: stepping through a group's cases comes round to where it started
+pass support: the failure jumps skip every pass and skip and come round
+pass support: left and right move between families on the overview and groups inside
+pass support: the view cycles only on a case that kept pictures
+pass support: quit leaves from every level, and a run that kept nothing can leave
+pass support: a press before the pad has settled is not a press
+pass support: every button means one thing, and everything at once still quits
+pass support: a held direction repeats after a delay, and only after a press that counted
+pass support: what repeats is the direction pressed, whatever else is held
+pass support: the listening screen names the part, the take and what to listen for, and its buttons are not the results screens'
+pass support: the listening screen shows its steps done in a bar, as the running screen
+pass support: the listening screen names its buttons on its foot
+pass support: the pad screen shows the prompt large, what the controller sends and the prompt before in its colour
+pass support: the pad family runs only when named, and the start screen has its row
+pass support: a tap is one finger down after the screen settled, counted when lifted
+pass support: on the start and resume screens a tapped row is the cursor's, then chosen
+pass support: on the results a tapped row is the cursor's, then opened; the foot's keys do what they say
+pass support: the pad screen's question takes yes or no on the bar, and only then
+pass support: the touch screen draws each target where its case aims and writes over none
+pass support: the overview marks failed groups red, skipped ones amber, and the cursor
+pass support: a group marks every case in its result's colour
+pass support: a long group scrolls to keep the selected case on screen
+pass support: a group shows the selected case's detail under its list, wrapped
+pass support: a case with no pictures opens on its whole detail
+pass support: a drawing case opens on its pictures
+pass support: every screen names its keys on its foot, and the countdown takes the foot's first row
+pass support: a list longer than the overview says there is more, whole, where there is
+pass support: cases the screens could not hold are counted and the overview says so
+pass support: a frame too small for the screens gets one line and nothing past its edge
+pass support: a group of hundreds of failures still draws its bar inside its row
+pass support: a case with no detail is only said to have passed when it did
+pass support: the start screen asks only with something to choose, X for the crash list
+pass support: the start screen waits ten seconds for a person, and a press keeps it
+pass support: Y and X in one edge change nothing, and A in that edge still begins
+pass support: the start screen warns exactly while the crash list's choice is on
+pass support: the start screen draws Wimsy as Amberlith under its rows, clear of them and of the tip
+pass support: the start screen says nvn's window case is skipped in a run begun there, when the mode file names nvn
+pass support: the start screen opens on begin the run, every row as the mode file says
+pass support: the start screen's menu turns the row under the cursor, listen with audio
+pass support: the start screen draws the cursor's row, each box and icon, and no warning for an empty crash list
+pass support: what the start screen chooses is the run's mode, the label the file's
+pass support: the start screen keeps the video, kernel, display and service families the file names, which have no row
+pass support: the words the start screen saves and the journal keeps read back the same
+pass support: with no pad to read, the start screen draws no tab and no key, and says its run begins by itself
+pass support: with no pad to read, the running screen offers no B and says the results come up by themselves
+pass support: with no pad to read, the results draw no key and no hint to press, and count down in words
+pass support: the resume screen goes on unless start over is chosen, and a mask chooses nothing
+pass support: the resume screen shows where it stopped and which choice the cursor is on
+pass support: the running screen draws twice a second and counts a step's cases by pass
+pass support: B cancels a run only once it was seen up on the running screen
+pass support: inside a case that lasts the running screen is drawn four times a second from its second second on, never in a timed step
+pass support: the running screen shows the step, the case and the steps done in proportion
+pass support: a case the program ended inside is counted apart and in a colour of its own
+pass support: the start screen's loop with no pad draws its countdown and begins at ten seconds
+pass support: the start screen's loop takes plus as a press only once the pad settled
+pass support: with no browser the start screen offers no tabs, L or R chooses nothing, and a cancel leads to the results
+pass support: the resume screen's loop goes on unattended and starts over on a choice
+pass support: the running screen's loop draws at a step, at most every half second between cases, and its keeper only in a step that is not 
+pass support: the results' loop leaves at ten seconds unattended and walks with the pad
+pass support: a step's own frame is scaled by whole steps and centred on the screen
+pass support: the browser lists every suite the screens know once, under its family
+pass support: a report's case line reads back into the browser as it was written
+pass support: the catalogue keeps one case for a suite and a name, the newest
+pass support: a pick runs the judge, its suites whole, its cases with their suite's bring-up, and the steps that hold them
+pass support: a pick asks a suite for the levels its cases name, or all of them whole
+pass support: the run's mode line says what the browser picked
+pass support: the browser walks its tabs, its levels and its marks as its keys say
+pass support: the options start as the mode file leaves them and change on their row
+pass support: a tap on a tab and on a key of the foot do what the buttons do
+pass support: every foot the browser draws holds all its keys, one box after another
+pass support: on the browser's results a tap on Y, minus and B does what the button does
+pass support: every demo plays one of the music's tracks, the game scene's on its own renderer
+pass support: no mode file a script writes opens the browser, and the word browse opens it in a detailed run
+pass support: the browser the word opens counts a minute down on its foot, and the start screen's never leaves
+pass support: the judge question clears a margin round its box, so no line under it shows cut
+pass support: the HUD and the pause menu draw over a demo's frame with nothing blended
+pass support: the pause menu changes the level and the frames, resumes and goes back
+pass support: motion brings a new screen in from the top, whole at its last step
+pass support: every journal record reads back as it was written
+pass support: a journal record too long for its buffer is not written in part
+pass support: a line that is not a whole journal record is not read as one
+pass support: a journal's last line with no newline is left unread
+pass support: a start whose newline an abort took is the case the program ended inside
+pass support: the journal says which case the program ended inside, and no other
+pass support: a run's counts come back from the journal where it stopped
+pass support: a launch a runner stopped at its limit leaves a timeout, not a crash
+pass support: a case a runner stopped the program inside is skipped as timeout, with the limit and how long it ran
+pass support: a launch goes on with a run only for the same build, the same words and its report
+pass support: a detailed launch asks before going on, and starting over keeps the crash
+pass support: a run the start screen chose goes on after a crash in the mode it chose
+pass support: the crash list reads the cases it names and nothing else
+pass support: the crash list writes back what it holds
+pass support: a line written to the card is whole in the file before the next starts
+pass support: the launch after an abort ends the open line before its own records
+pass support: several lines written forward are the file, with nothing missing between
+pass support: a case on the crash list is skipped as crashed until retry asks for it
+pass support: a case that ended this run is skipped even under retry
+pass support: a skip says why in one word of a few, beside the sentence
+pass support: a case that ended without starting, or started over another, is counted
+pass support: the report tells its watcher each case's start and end, and no one else
+pass support: a case its frontend says could not be asked ends as a skip, whatever its verdict
+pass support: a case that ends the program runs with no word, and only a crash skips it
+pass support: a case known to hang is skipped until hang asks, and retry does not run it
+pass support: a case known to hang runs on a machine a run showed it return on
+pass support: a case banned on this machine is skipped as banned, its line said, until unban
+pass support: a ban comes after a crash in this run and before the crash list
+pass support: a suite skip= names is skipped as asked, after a crash in this run and before hang, unban and the crash list
+pass support: a ban's versions are every one, a list, or bounds on dotted numbers
+pass support: source/bans.txt's lines are whole, and the two runs' lines are there
+pass support: a new run says how many ban lines hold for its machine, with the version
+pass support: the checks that record a crash for this run take it back
+pass support: the words retry and nojournal ask for what they say and nothing else
+pass support: the journal keeps the words that change a report, in one order
+pass support: the word hang asks for the cases that hang, and only beside retry for both
+pass support: baseline: samples that agree get the threshold, around their median
+pass support: baseline: a case that runs at two speeds gets one and a half its spread
+pass support: baseline: the slow speed is no move, past it is
+pass support: baseline: of two middle samples the reference is the lower
+pass support: baseline: a move under the floor is none, whatever its percentage
+pass support: baseline: a case line reads back as written, quotes and all
+pass support: baseline: the line that opens a sample reads back its number, build and cases
+pass support: baseline: a line cut short or not this program's is no line of a sample
+pass support: baseline: the report's line for a case held to its samples
+pass support: baseline: the report's line that sums a comparison up
+pass support: baseline: the two names among the words, and the mode line
+pass support: baseline: a name a file cannot carry is refused and said
+pass support: baseline: the names stay out of the key, and the start screen keeps them
+pass support: baseline: a name cut by the file's limit is dropped
+pass support: baseline: a name's word cut just before its sign is dropped, not unknown
+pass support: baseline: a mode line too long for a note says where it was cut
+pass support: baseline: a missing file is made, and each run adds the next sample
+pass support: baseline: a run within its samples moves nothing
+pass support: baseline: a slower case, a faster one and one with no samples are told apart
+pass support: baseline: every case compared gets its line, a same one too
+pass support: baseline: this check takes its file away again
+pass support: baseline: a run with both words is held to the samples before it, then added
+pass support: baseline: a run that went on after the program ended is compared, not added
+pass support: baseline: a run with notime compares and adds nothing, and says both
+pass support: baseline: a run that timed no case adds no sample, and says so
+pass support: baseline: the run checks take their file away again
+pass support: baseline: a name with a tab, quotes, a line end or past the cut is found
+pass support: baseline: a line cut short is no case, and hides no slower run
+pass support: baseline: a file cut short gets its line end before the next sample
+pass support: baseline: a sample short of the cases it opened with is left out, and said
+pass support: baseline: samples of more than one build say how many and the first two
+pass support: baseline: a case with more than 64 samples is held to its newest, and said
+pass support: baseline: a case reported twice in a run is held by its last time
+pass support: baseline: two names a file cannot tell apart are one case, and said
+pass support: baseline: a made-up timed suite's case that draws
+pass support: baseline: a made-up timed suite's case that draws nothing
+pass support: baseline: a made-up timed suite's case that draws twice
+pass support: baseline: a timed suite's verdict pass alone is kept, at its lines' times
+pass support: this suite takes its own files away again
+pass support: the median is the middle value, or between the two middle ones
+pass support: a case's number is the smallest of its samples
+pass support: a suite's summary counts, adds and orders its cases' times
+pass support: a suite that timed nothing sums up to nothing
+pass support: a case reads the work it has done so far, outside the timed passes too
+pass support: only the verdict pass hands a time to a line
+pass support: the time is the smallest sample, rounded to the microsecond
+pass support: a case that put nothing on the graphics unit reports no time
+pass support: the perf line sums up the times the verdict pass reported
+pass support: a case inherits neither another case's samples nor a pass's leftovers
+pass support: times round to the nearest microsecond, never below one
+pass support: untimed suites report no time
+pass support: a timed line is the untimed line with its time last
+pass support: the time comes after the pictures a case names
+pass support: a time with no room on its line is left off, never cut
+pass support: a perf line says what the summary says, or nothing at all
+pass support: a rehearsal leaves no count and no picture behind
+pass support: a rehearsal knows each case's name from the pass before it
+pass support: the log line before a rehearsed case names the suite, pass and case
+pass support: the word notime turns the timing passes off and says so
+pass support: a readback slot is filled with the preset and nothing past it
+pass support: a slot has arrived once any of its bytes is not the preset
+pass support: a slot of no bytes has nothing to wait for
+pass support: the preset is not the zero a cleared pixel holds
+pass support: a run whose copies all landed by the idle says nothing
+pass support: a late copy is counted, with the longest wait rounded up
+pass support: a copy that never arrived is counted apart
+pass support: the note is cut to its buffer, never past it
+pass reference: clip space origin is the middle of the target
+pass reference: clip space plus y is the top of the target
+pass reference: clip space minus y is the bottom of the target
+pass reference: an offset viewport moves the rectangle
+pass reference: an interior point is covered
+pass reference: an exterior point is not covered
+pass reference: a point on the top edge is covered
+pass reference: a point on the left edge is covered
+pass reference: a point on an edge that is neither top nor left is not covered
+pass reference: winding does not change which pixels are covered
+pass reference: a triangle with no area covers nothing
+pass reference: the slanted triangle lands on whole pixel boundaries
+pass reference: the offset viewport halves the triangle and moves it
+pass reference: the fill rule triangles are the two halves of a whole pixel square
+pass reference: a shared edge is drawn exactly once
+pass reference: the triangle whose left edge it is takes the shared centres
+pass reference: edge distance is the perpendicular one in pixels
+pass reference: a margin holds back the pixels an edge runs through
+pass reference: a centre exactly a margin away is still judged
+pass reference: with no margin every pixel is judged
+pass reference: a pixel well outside is called outside
+pass reference: the mixed value overflows and wraps
+pass reference: the fragment coordinate reference carries the half pixel
+pass reference: the integer reference matches the arithmetic worked out by hand
+pass reference: the division agrees with a long division done a bit at a time
+pass reference: the bit count agrees with a table of nibbles
+pass reference: the two right shifts differ exactly on the values with the top bit set
+pass reference: the grown integer reference matches the values worked out by hand
+pass reference: the integer to float conversions agree with the processor's own
+pass reference: every packed component is at least a 256th of a code from a half
+pass reference: the shifts clamp their count to 32 and the sweep reaches past it
+pass reference: the signed division's operands keep a float reciprocal exact
+pass reference: the bit scans agree with counting leading and trailing noughts
+pass reference: the bitfield modes agree with masks and shifts and see negative fields
+pass reference: the minimum, maximum and clamps agree with 64 bit comparisons
+pass reference: the half patterns raise exponent nought and quiet nothing else
+pass reference: an snorm round trip returns every half but 0x8000, which becomes 0x8001
+pass reference: the half precision patterns agree with the format reference both ways
+pass reference: the wide multiplies agree with 64 bit products, and catch a lost high half
+pass reference: every byte survives the trip through a normalised float
+pass reference: each blend case's sentence is the arithmetic the reference does
+pass reference: no blend case asks for an alpha destination factor of its own
+pass reference: a blend case catches the alpha equation taken from the colour one
+pass reference: a blend case catches the alpha source factor taken from the colour one
+pass reference: no blend case lands near the halfway point between two bytes
+pass reference: adding the source at full weight to nothing gives the source back
+pass reference: the minimum is always one of its two operands
+pass reference: repeating folds every index onto a texel
+pass reference: clamping to the edge folds every index onto a texel
+pass reference: mirroring folds every index onto a texel
+pass reference: one texture across the target puts sixteen pixels on each texel
+pass reference: three copies across the target still miss every texel boundary
+pass reference: the linear layout asks for exactly half of each of two texels
+pass reference: an RGBA8 texel read as R32_Uint and rotated is its word least significant first
+pass reference: the block linear rule puts hand worked bytes where a gob keeps them
+pass reference: the block linear rule gives each texel of the suite's texture its own four bytes
+pass reference: a region's pixels sample the texel whose centre they sit on
+pass reference: a moved rectangle lands at its offset and nothing else changes
+pass reference: a rectangle moved over itself reads each source texel before it goes
+pass reference: a rectangle moved down or up over itself keeps every source row
+pass reference: an aliased move writes what the alias shader writes
+pass reference: painting cells covers exactly the cells in the mask
+pass reference: sampling a region one texel per pixel moves the texture to its corner
+pass reference: four quadrants take their own green, and each lag the green that far back
+pass reference: a rectangle not wholly inside is refused and changes nothing
+pass reference: the coherence pattern is the four sums, modulo 256
+pass reference: no coherence pattern texel is the sentinel
+pass reference: no two texels of one coherence pattern are the same
+pass reference: no two coherence patterns agree at any texel
+pass reference: the reference's multiply and add rounds once, not twice
+pass reference: every float operand and argument is exactly representable
+pass reference: the logarithm's operand stays where one budget covers it
+pass reference: the sine and cosine angles stay inside minus pi to pi
+pass reference: the reference's addition is the one a float would have done
+pass reference: the reference's multiplication is the one a float would have done
+pass reference: no ordinary float case produces an infinity or a nan
+pass reference: every float mode has its budget written down here
+pass reference: every float budget is the one the tables give
+pass reference: every float budget's reason begins with the number it is
+pass reference: every float budget's reason fits the note that carries it
+pass reference: the power of two's allowance grows with its argument
+pass reference: the runtime's transcendentals give the answers written down here
+pass reference: the rounding modes round where the first two never do, ties among them
+pass reference: the references' own floor and ceil are C's, each zero's sign and NaN too
+pass reference: the float edge reference matches the values worked out by hand
+pass reference: the float judge takes the console's answer, noughts by their sign
+pass reference: the answer the console never gives is refused and named at every pixel
+pass reference: the edge operands are where their budgets say
+pass reference: the format table has the sixty renderable colour formats
+pass reference: every format packs the pixels worked out from its name
+pass reference: every format's fields fit its pixel and the mask is exactly them
+pass reference: every normalised value times its largest code is a code in single precision
+pass reference: the clear and the drawn value differ in every stored channel
+pass reference: the format conversions invert over every code and round at the ends
+pass reference: the format quad covers exactly its rectangle, no centre near its edges
+pass reference: a wrong nsd expansion says whether the name came back as asked, with another environment, or with the placeholder left in
+pass reference: the stream cases skip only when the machine refuses a stream socket and says its network is off
+pass reference: the net file is read a line at a time
+pass reference: the net file's report line, and whether it says the machine is online
+pass reference: the account nobody knows is one no line names
+pass reference: account ids and dotted addresses are read whole or refused
+pass reference: the placeholder is replaced everywhere, and a name that will not fit is refused
+pass reference: an address length recvfrom left unset is not answered with
+pass reference: a bearer token's alphabet, and two id lists compared as sets
+pass reference: a result code reads as the platform prints it
+pass reference: a serialised hostent reads back as its name and addresses
+pass reference: a serialised addrinfo list reads back entry by entry to its sentinel
+pass reference: a PEM certificate decodes to the DER openssl writes for it
+pass reference: a self-signed root names itself as issuer and the certificate it signed does not
+pass reference: the certificate a handshake hands back is found in either form
+pass reference: an HTTP response head says where its body is and when it is whole
+pass reference: the status request is one GET that asks the server to close
+pass reference: a status document says nothing is wrong only with both lists empty
+pass reference: a friend profile is read at the offsets the guest reads it at
+pass reference: nsd is expected to answer a rewrite, then the placeholder, else the name
+pass reference: sfdnsres is expected to answer loopback only for a session's own names
+pass reference: the sign-in wait ends only on the answer a signed in session gives
+pass reference: every {size} in a picture url becomes the size asked for
+pass reference: a profile slot is judged by its id as well as its fields
+pass reference: clz of each 8-bit lane the cpu suite uses
+pass reference: clz of each 16-bit lane the cpu suite uses
+pass reference: clz of each 32-bit lane the cpu suite uses
+pass reference: the 16-bit upper lanes hold answers a lost half cannot give
+pass reference: frintx and frinta's roundings the cpu suite uses
+pass reference: sqshlu's lanes and saturation the cpu suite uses
+pass reference: fcvtzs and fcvtzu's lanes the cpu suite uses
+pass reference: sm4's inputs are the standard's key, FK and CK
+pass reference: sqrshl and uqrshl lanes worked out by hand
+pass reference: sqdmlal, sqdmlsl and sqdmull lanes worked out by hand
+pass reference: sqrshrn, uqrshrn and sqrshrun scalars worked out by hand
+pass reference: sshl to uqshl lanes worked out by hand
+pass reference: crc32 and crc32c give the standard check values
+pass reference: the header that writes the two index limit words is 0x200205f4
+pass reference: the header of one instanced array draw word is 0x20010485
+pass reference: an inline wait for idle is 0x80000044
+pass reference: six triangle list vertices from vertex 6 are the word 0x40060006
+pass reference: viewport 0's y scale of 32 is the words 0x20010281 0x42000000
+pass reference: viewport 0's clip range of 0.3125 to 0.4375 is the words 0x20020302 0x3ea00000 0x3ee00000
+pass reference: an index limit goes high word first
+pass reference: a draw texture of 16 by 16 at (40, 24) is twelve words from 0x420
+pass reference: a draw texture from texel -2 carries 0xffffe000 as its source x
+pass reference: alpha to coverage with alpha to one is the inline word 0x8011054f
+pass reference: a render enable is 0x20030554, the address high word first, the mode
+pass reference: the tight limit of six 16-bit indices at 0x1000 is 0x100b
+pass reference: each astc block and astcimage picture says its texels are astcenc's where a hash pins them, the specification's otherwise
+pass reference: the reference decodes the void block as ARM's decoder does
+pass reference: the reference decodes the q16 block as ARM's decoder does
+pass reference: the reference decodes the q32even block as ARM's decoder does
+pass reference: the reference decodes the q32odd block as ARM's decoder does
+pass reference: the reference decodes the tritw block as ARM's decoder does
+pass reference: the reference decodes the quintw block as ARM's decoder does
+pass reference: the reference decodes the trite block as ARM's decoder does
+pass reference: the reference decodes the quinte block as ARM's decoder does
+pass reference: the reference decodes the part2 block as ARM's decoder does
+pass reference: the reference decodes the part3 block as ARM's decoder does
+pass reference: the reference decodes the part4 block as ARM's decoder does
+pass reference: the reference decodes the dual block as ARM's decoder does
+pass reference: the reference decodes the hdrfirst block as ARM's decoder does
+pass reference: the reference decodes the error block as ARM's decoder does
+pass reference: the reference decodes the infill8 block as ARM's decoder does
+pass reference: the reference decodes the infill12 block as ARM's decoder does
+pass reference: the reference decodes the grid6x10 block as ARM's decoder does
+pass reference: the reference decodes the grid10x6 block as ARM's decoder does
+pass reference: the reference decodes the lumdelta block as ARM's decoder does
+pass reference: the reference decodes the contract13 block as ARM's decoder does
+pass reference: the reference decodes the part6x5 block as ARM's decoder does
+pass reference: the reference decodes the cutquints block as ARM's decoder does
+pass reference: the reference decodes the cuttrits block as ARM's decoder does
+pass reference: the reference decodes the reserved block as ARM's decoder does
+pass reference: the reference decodes the weightbits block as ARM's decoder does
+pass reference: the reference decodes the dual4 block as ARM's decoder does
+pass reference: a luminance base 0xe7 and offset 0xff run from 0xf9 to a clamped 0xff
+pass reference: RGBA base and offset endpoints with a negative sum swap, blue contracted, alpha with them
+pass reference: a group of quints cut after two values takes its missing bits as nought
+pass reference: the reference decodes the picture's 4x4 blocks to FP16 as ARM's decoder does
+pass reference: the reference decodes the picture's 4x4 blocks to eight bits as ARM's decoder does
+pass reference: the reference decodes the picture's 6x6 blocks to FP16 as ARM's decoder does
+pass reference: the reference decodes the picture's 6x6 blocks to eight bits as ARM's decoder does
+pass reference: the reference decodes the picture's 8x8 blocks to FP16 as ARM's decoder does
+pass reference: the reference decodes the picture's 8x8 blocks to eight bits as ARM's decoder does
+pass reference: the reference decodes the picture's 12x12 blocks to FP16 as ARM's decoder does
+pass reference: the reference decodes the picture's 12x12 blocks to eight bits as ARM's decoder does
+pass reference: the reference decodes the picture's 4x4srgb blocks as ARM's decoder does
+pass reference: the reference decodes the picture's 8x8srgb blocks as ARM's decoder does
+pass reference: the 16-bit texel 0x8101 is 128 from FP16 and 129 the other two ways
+pass reference: 4-bit weights 7, 8 and 13 unquantize to 29, 35 and 56
+pass reference: 5-bit weights 3 and 21 unquantize to 6 and 44
+pass reference: a 3-level weight is 0, 32 or 64
+pass reference: the 16-bit texel 0x8000 is 128 either way to eight bits
+pass reference: the 16-bit texel 0x7f80 is 127 either way to eight bits
+pass reference: an EAC texel is base * 8 + 4 plus modifier * multiplier * 8, clamped
+pass reference: an EAC multiplier of nought adds the bare modifier
+pass reference: EAC indices run down each column
+pass reference: the 11-bit value 2047 is 255 either way
+pass reference: the ETC2 builders make the blocks the etc2 suite samples
+pass reference: the reference decodes the ETC2 individual block as Mesa does
+pass reference: the reference decodes the ETC2 differential block as Mesa does
+pass reference: the reference decodes the ETC2 T block as Mesa does
+pass reference: the reference decodes the ETC2 H-high block as Mesa does
+pass reference: the reference decodes the ETC2 H-low block as Mesa does
+pass reference: the reference decodes the ETC2 planar block as Mesa does
+pass reference: the reference decodes the ETC2 pta-diff block as Mesa does
+pass reference: the reference decodes the ETC2 pta-t block as Mesa does
+pass reference: the reference decodes the ETC2 pta-planar block as Mesa does
+pass reference: the reference decodes the ETC2 rgba block as Mesa does
+pass reference: the reference decodes the ETC2 columns block as Mesa does
+pass reference: the reference decodes the ETC2 H-equal block as Mesa does
+pass reference: the reference decodes the ETC2 H-green block as Mesa does
+pass reference: the reference decodes the ETC2 edge-high block as Mesa does
+pass reference: the reference decodes the ETC2 edge-low block as Mesa does
+pass reference: the reference decodes the ETC2 planar-bits block as Mesa does
+pass reference: the reference decodes the ETC2 pta-h block as Mesa does
+pass reference: the reference decodes the ETC2 rgba-flat block as Mesa does
+pass reference: an ETC2 T mode paint colour is base 2 plus the distance, clamped
+pass reference: an ETC2 H mode distance index takes its last bit from the base order
+pass reference: an ETC2 planar block starts from its origin colour
+pass reference: a see-through ETC2 punch-through block has no modifier at index 0
+pass reference: ETC2 RGBA alpha is base plus modifier times multiplier, clamped
+pass reference: ETC2 pixel indices run down the columns
+pass reference: an ETC2 H mode base that is equal is not smaller, and red alone does not order two
+pass reference: an ETC2 second base of 31 or 0 is still inside the range
+pass reference: an ETC2 planar colour of six bits repeats its top two bits below
+pass reference: a see-through ETC2 punch-through H block is transparent at index 2
+pass reference: ETC2 RGBA alpha with a multiplier of nought is its base
+pass reference: an ETC2 block's own bytes sampled as RGBA8 read as an upload of the block
+pass reference: no ETC2 block's decoded colours read as an upload of its bytes
+pass reference: a 4x4 BC4 array's levels are one gob each and a layer is three
+pass reference: a BC4 block one down and one across sits 24 bytes into its gob
+pass reference: a 64x64 BC4 array uses two-gob tiles on level 0 and one-gob tiles below
+pass reference: a solid BC4 block is its value twice and sixteen nought indices
+pass reference: the bcnimage suite's picture is the astcimage suite's
+pass reference: the bcnimage suite's large textures repeat its BC1 and BC7 pictures
+pass reference: the BC1 picture's blocks decode as Pillow 12.3.0 decodes them
+pass reference: the BC1 RGB picture's blocks decode as Pillow 12.3.0 decodes them
+pass reference: the BC2 picture's blocks decode as Pillow 12.3.0 decodes them
+pass reference: the BC3 picture's blocks decode as Pillow 12.3.0 decodes them
+pass reference: the BC4 picture's blocks decode as Pillow 12.3.0 decodes them
+pass reference: the BC5 picture's blocks decode as Pillow 12.3.0 decodes them
+pass reference: the BC6H picture's blocks decode as bcdec 0.985 decodes them
+pass reference: the BC7 picture's blocks decode as Pillow 12.3.0 decodes them
+pass reference: the BC7 in every mode picture's blocks decode as Pillow 12.3.0 decodes them
+pass reference: the BC1 sRGB picture's blocks decode as Pillow 12.3.0 decodes them
+pass reference: the BC2 sRGB picture's blocks decode as Pillow 12.3.0 decodes them
+pass reference: the BC3 sRGB picture's blocks decode as Pillow 12.3.0 decodes them
+pass reference: the BC7 sRGB picture's blocks decode as Pillow 12.3.0 decodes them
+pass reference: a block of every BC7 mode decodes as Pillow 12.3.0 decodes it
+pass reference: a block of every BC6H mode and reserved code decodes unsigned and signed as bcdec 0.985 decodes it
+pass reference: each rule's BC1 thirds and midpoints are its own numbers
+pass reference: each rule's BC3 alphas are its own numbers
+pass reference: each rule's BC4 weights are its own numbers
+pass reference: a decoded value reaches a UNORM8 target as the nearest byte or the other one beside it
+pass reference: the bcnimage judge: the console's decode exact, other GPUs' and RADV's bound, a block read down its columns or aside wrong
+pass reference: audio: each probe tone fills a frame with whole periods
+pass reference: audio: a sine is read back at its amplitude
+pass reference: audio: a tone reads as nothing at another tone's frequency
+pass reference: audio: two tones mixed read back each at its own level
+pass reference: audio: frames split back into their channels
+pass reference: audio: the limiter rule holds a steady input at its threshold
+pass reference: audio: the limiter rule brings a sine to the threshold times pi over two
+pass reference: audio: the listening signals stay inside their level and start at rest
+pass reference: audio: the hiss is white noise with its low end taken off
+pass reference: audio: the sweep starts and ends at its frequencies
+pass reference: audio: the conversion tables' formula gives the renderer's values
+pass reference: audio: a tone keeps the level the conversion's table gives it
+pass reference: audio: the two-step reciprocal's estimate and its steps
+pass reference: audio: mode 0's two answers are the rule's level and the two-step one
+pass reference: vic: the BT.601 colours, truncated and rounded, are the table asked for
+pass reference: vic: the shift before the constant gives 128s, after it 255, 26, 255
+pass reference: vic: the soft clamp at 64..940 holds white at 235 and black at 16
+pass reference: vic: the passthrough job's structure holds the words vic40.h's layout gives
+pass reference: vic: every case packs the structures tools/vic-expect.py packs
+pass reference: vic: a one-slot job's command words are tools/vic-expect.py's
+pass reference: vic: two slots and an NV12 output add their methods as the script does
+pass reference: vic: vic_passthrough expects what the script expects
+pass reference: vic: vic_chroma_order expects what the script expects
+pass reference: vic: vic_order_argb expects what the script expects
+pass reference: vic: vic_order_x8 expects what the script expects
+pass reference: vic: vic_matrix_601 expects what the script expects
+pass reference: vic: vic_matrix_shift expects what the script expects
+pass reference: vic: vic_soft_clamp expects what the script expects
+pass reference: vic: vic_clamp_nomatrix expects what the script expects
+pass reference: vic: vic_alpha_opaque expects what the script expects
+pass reference: vic: vic_planar_alpha expects what the script expects
+pass reference: vic: vic_target_clip expects what the script expects
+pass reference: vic: vic_target_clip_matrix expects what the script expects
+pass reference: vic: vic_target_odd expects what the script expects
+pass reference: vic: vic_background expects what the script expects
+pass reference: vic: vic_background_ring expects what the script expects
+pass reference: vic: vic_source_crop expects what the script expects
+pass reference: vic: vic_two_slots expects what the script expects
+pass reference: vic: vic_pitch expects what the script expects
+pass reference: vic: vic_nv12_out expects what the script expects
+pass reference: vic: the judge passes each case's own model under each of its answers
+pass reference: vic: a pass says which answers fit, and either where both do
+pass reference: vic: a failure names the first wrong byte, or that nothing was written
+pass reference: vic: the run's note adds up the answers and names a disagreement
+pass reference: pad: sixteen buttons are asked for, each once and by one bit
+pass reference: pad: the controller answers first, the style case after every button
+pass reference: pad: the bits are named low first, and a short buffer stays whole
+pass reference: pad: the styles and the ids are named as the service names them
+pass reference: pad: a press is what goes down in its first tenth of a second
+pass reference: pad: a button pressed again counts, and the window closes on time
+pass reference: pad: a stick direction is not a press, and nothing for 10 s times out
+pass reference: pad: up answers yes, down no, both or neither nothing
+pass reference: pad: a stick's distance is the integer square root
+pass reference: pad: sticks at rest pass only at nought
+pass reference: pad: a stick's edge is full scale within 2%, and its shape is named
+pass reference: pad: player 1 with the full key style passes, and nothing else does
+pass reference: pad: every connected slot needs a style, and one must be connected
+pass reference: pad: each controller's press is the slots that went down together
+pass reference: touch: the screen answers, then four corners and the middle, two fingers, the drag and its lift
+pass reference: touch: a prompt waits out a finger already down, then takes the next tap
+pass reference: touch: the first prompt tells a touch from a docked console, a silent screen and nobody there
+pass reference: touch: a tap passes within 48 pixels of its target, judged where it lifted
+pass reference: touch: two fingers need two ids, and a drag one finger, one id, going right
+pass reference: touch: a lifted finger is followed by states with no touch for half a second
+pass reference: touch: the note gives every touch's diameter and angle range and the ids
+pass reference: md5: RFC 1321's "" whole and in pieces
+pass reference: md5: RFC 1321's "a" whole and in pieces
+pass reference: md5: RFC 1321's "abc" whole and in pieces
+pass reference: md5: RFC 1321's "message digest" whole and in pieces
+pass reference: md5: RFC 1321's "abcdefghijklmnopqrstuvwx..." whole and in pieces
+pass reference: md5: RFC 1321's "ABCDEFGHIJKLMNOPQRSTUVWX..." whole and in pieces
+pass reference: md5: RFC 1321's "123456789012345678901234..." whole and in pieces
+pass reference: md5: a million a's
+pass reference: vp9: every job fits the buffer and its surface is the setup's
+pass reference: vp9: the patches rebuild the tables tools/vp9-jobs.py wrote
+pass reference: vp9: surfaces are rows of 64 bytes, heights of 32, chroma after luma
+pass reference: vp9: two cases are built both ways, the others once
+pass reference: vp9: the B forms change only LastShowFrame, or the chroma deltas
+pass reference: vp9: a job's command words, word by word
+pass reference: vp9: the next job reads what the one before wrote
+pass reference: vp9: command words that do not fit are none
+pass reference: vp9: surfaces are read as nvtegra's copy walks them
+pass reference: vp9: a picture written block linear reads back as its planes' MD5s
+pass reference: vp9: a case's line counts its images and names the first wrong one
+pass reference: vp9: two forms say which decodes, and the note adds the cases up
+pass reference: sched: a step keeps its first place and time, and one not taken comes last
+pass reference: sched: inheritance passes on the console's order and names what stalled
+pass reference: sched: the chain passes when its end runs at 44, and fails one level deep
+pass reference: sched: preemption gives the time the core changed hands, or that it never did
+pass reference: sched: the owner's drop back is read from the order, and Q1 from its priority
+pass reference: sched: migration passes on an idle core and fails behind the spinner
+pass reference: sched: svcSleepThread(0) must keep the core, and the cores answer Q2 and Q3
+pass reference: sched: a better thread started on the caller's core must run before the call returns
+pass reference: sched: a case that could not run says why, and the note adds the cases up
+pass reference: binder: both of reden's layouts pass, and a history must be newest first
+pass reference: binder: a reply in no known layout fails with its bytes
+pass reference: binder: the cases run with no frame, 3 and 10, asking for nought, 8 and 8
+pass reference: blit2d: the source and the filled destination are the script's
+pass reference: blit2d: every case under every answer is the image the script works out
+pass reference: blit2d: the 2D engine's words are the script's, from NVIDIA's offsets
+pass reference: blit2d: a case passes on any answer's image and its line names the answers
+pass reference: blit2d: the copy kept in a cache fails on the raw read, with both named
+pass reference: blit2d: a write outside the window and a third rule fail with their texels
+pass reference: blit2d: the note says Q1 and Q2 from passing cases, else from the copies
+pass reference: scene: the four quarters, the hidden quad and the moved square are where the scene's description puts them
+pass reference: scene: no two of its colours and texels are alike, and a wrong pixel is named by the part it shows
+pass reference: mandel: the grid's counts are the ones unbounded integers give
+pass reference: mandel: the picture is the bars painted from the furthest row to the nearest
+pass reference: service: every case is under a suite of the service family, once
+pass reference: service: hwopus passes 24 decoders and the 25th refused out of decoders
+pass reference: service: a closed decoder passes only when the next one opens
+pass reference: service: am passes a save size that reads back as ExtendSaveData asked
+pass reference: service: fsp passes a temporary storage whose last marker is gone
+pass reference: service: account passes 52 answering what 51 answers
+pass reference: service: ldn passes a monitor that comes and takes this process
+pass reference: service: ldn passes each step's state, and None or Error outside them
+pass reference: service: ldn passes an event signaled when a network comes and goes
+pass reference: service: ldn passes every command out of its state refused as BadState
+pass reference: service: ldn passes the network asked, with this console as node 0
+pass reference: service: ldn passes node 0's connection read once, into one to eight
+pass reference: service: ldn passes the address in host order and the network's config
+pass reference: service: ldn passes advertise data of 384 carried and 385 refused
+pass reference: service: ldn passes a station with nothing near and nothing to join
+pass reference: service: set passes reden's language codes and fails what strays from them
+pass reference: service: csrng passes two buffers written whole and apart
+pass reference: service: nfp passes 25 answering what 3 answers
+pass reference: service: aoc passes an empty end and no record past it
+pass reference: service: aoc passes none listed, lists that fit their room and the base id
+pass reference: service: aoc passes a prepare of a missing index answered with success
+pass reference: service: time passes a user clock its context's offset past steady
+pass reference: service: time passes a steady clock one or two seconds on
+pass reference: service: time passes the epoch and the known time dated under UTC
+pass reference: service: time passes ToPosixTime giving the known time back
+pass reference: service: time passes the device's rule dating as the service's own
+pass reference: service: pl passes six loaded fonts behind the decrypted magic
+pass reference: service: pl passes the six in order of priority, each as told
+pass reference: service: profile passes one base twice, of the user, by a name
+pass reference: service: profile passes a 256x256 JPEG of the size told
+pass reference: service: profile passes the user found and nobody made up
+pass reference: service: am-state passes a mode with its own resolution
+pass reference: service: am-state passes an application in focus
+pass reference: service: am-state passes message 95 after 130
+pass reference: service: am-state passes 3D VR mode on, then off
+pass reference: service: am-state passes the region Global
+pass reference: service: am-self passes a setting read back as set
+pass reference: service: am-functions passes a desired language set lists
+pass reference: service: am-functions passes every start event handed out
+pass reference: service: am-functions passes two empty channels refused as empty
+pass reference: service: auddev passes the active output among those listed
+pass reference: service: auddev passes a volume read back as set
+pass reference: service: fsdir passes a directory renamed with what it holds
+pass reference: service: fsdir passes the one file listed once
+pass reference: service: fsdir passes a directory gone with what it held
+pass reference: service: am-audio passes volumes read back as set
+pass reference: service: am-channel passes a user channel that keeps what is unpopped
+pass reference: service: am-storage passes a storage that keeps its size and its end
+pass reference: service: mii passes the six default Miis
+pass reference: service: am-mode passes VR mode as turned and a normal boot
+pass reference: service: bsd-local passes the answers of a BSD stack
+pass reference: service: sm's refusal of a bad name passes 0xc15 alone
+pass reference: service: ipc passes the controller's answers and a Close
+pass reference: service: hid passes npad entries doubled and one apart
+pass reference: service: time-snap passes a snapshot of the user clock and its span
+pass reference: service: vi passes the default display, the scaling table and the rounding
+pass reference: service: renderer passes its parameters and two settings kept
+pass reference: service: ngc passes a clean name found clean and given back
+pass reference: service: ngc in hooks mode passes a clean name found clean and left as it was
+pass reference: service: apm passes a configuration kept per mode and the boost mode's
+pass reference: service: am-lock passes a lock taken, held and freed, and its event
+pass reference: service: set-sys passes settings read back as set and flags put back
+pass reference: service: time-zone passes names listed, the location and a date back
+pass reference: service: time-perm passes every write time:u asks refused
+pass reference: service: time-perm in hooks mode passes the SDK's clock setters refused
+pass reference: service: audout passes one output opened, buffers held and given back
+pass reference: service: hwopus through the SDK passes 24 decoders and the 25th OutOfResource
+pass reference: service: a silence packet passes only as 960 samples of nought a channel
+pass reference: service: audin passes none or each named, inside the room given
+pass reference: service: pctl passes only nothing restricted, communication free, level 0
+pass reference: service: fs-file passes files resized, renamed, cleaned, dated and space
+pass reference: service: acc-app passes every user qualified and a thumbnail checked
+pass reference: service: sdk passes a tail call that reaches what a call reaches
+pass reference: service: renderer passes a renderer stopped, started and stopped
+pass reference: game: the world steps and bounces as worked out by hand
+pass reference: game: each frame's fill leaves the nearest quad, which is not the last drawn
+pass reference: game: a frame's image has the texture, the fill and the cells where they belong
+pass reference: game: a quarter's hash is FNV-1a over its pixels, row by row
+pass reference: game: the file thread reads the whole file in 1024 frames, each chunk's hash the pattern's
+pass reference: game: frame times sum up to a mean, a 99th percentile, the longest and the hitches
+pass reference: game: the audio thread stops once its tone settled, or 5000 ms after the frames
+pass reference: game: the timed cases carry each measure past the warm-up, in order
+pass reference: game: the timing notes say the warm-up, each measure and the hitches by number
+pass reference: game: the work note says each frame's draws, dispatches and submissions, the time a draw, and the thread's counted time
+pass reference: wimsy: the model's turn is the true sine and cosine to 2^-24, in whole numbers
+pass reference: wimsy: a run's judged frames are its first, its quarters and its last, along a path that ends with the run
+pass reference: wimsy: the sprite is the model seen from the front, the drawing's colours where the drawing has them
+pass reference: wimsy: sprites cover one another in order, mirrored, doubled and cut by the target's edges
+pass reference: wimsy: level 0's frames are held bit for bit, and one a frame late, a pixel aside or a byte off is refused
+pass reference: wimsy: the model's transform puts her middle in the target's, the camera where the path says, and nothing nearer than it sees
+pass reference: wimsy: the machine that draws level 1 as asked is inside the reference's ranges, near and far
+pass reference: wimsy: level 1 drawn with one sample, no depth test, no light, a frame late, a pixel aside or not at all is refused
+pass reference: wimsy: level 2's world, view and textures are where and what worked out by hand
+pass reference: wimsy: level 2 as asked passes near and far, and the wrong level of detail, no depth bias, no depth test or 16 bits of depth a

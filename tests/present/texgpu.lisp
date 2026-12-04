@@ -22,9 +22,13 @@
 (defconstant +local+ #xC0000000)
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
+  ;; texbc.lisp sets it before this file: the DXT formats only, each with random interpolated blocks
+  (defvar *texgpu-bc* nil)
   (defparameter *texgpu-formats*
-    '(#x81 #x82 #x83 #x84 #x85 #x86 #x87 #x88 #x8B #x8F #x90 #x91 #x92 #x93 #x94 #x95 #x97 #x98 #x99
-      #x9A #x9B #x9C #x9D #x9E #x9F))
+    (if *texgpu-bc*
+        (loop for c in '(#x86 #x87 #x88) append (make-list 8 :initial-element c))
+        '(#x81 #x82 #x83 #x84 #x85 #x86 #x87 #x88 #x8B #x8F #x90 #x91 #x92 #x93 #x94 #x95 #x97 #x98 #x99
+          #x9A #x9B #x9C #x9D #x9E #x9F)))
 
   (defun texgpu-role (name)
     "the bit of the texel index that sets field NAME"
@@ -62,8 +66,24 @@
     (append (texgpu-le #xFFFF 2) (texgpu-le 0 2)
             (texgpu-le (loop for i below 16 sum (ash (if (logbitp 0 i) 0 1) (* 2 i))) 4)))
 
-  (defun texgpu-data (code)
-    "the 16 texels of RSX texture format CODE as guest bytes"
+  (defun texgpu-bc-random (code n)
+    "block N of DXT format CODE for texbc.lisp: random bytes (xorshift), colour 0 > colour 1 for an even N, else
+     not (BC1's three-colour mode)"
+    (let* ((s (+ (* 7919 code) (* 104729 (1+ n)))) (bytes (if (= code #x86) 8 16))
+           (b (loop repeat bytes collect (progn (setq s (logand (logxor s (ash s 13)) #xFFFFFFFF))
+                                                (setq s (logxor s (ash s -17)))
+                                                (setq s (logand (logxor s (ash s 5)) #xFFFFFFFF))
+                                                (logand s 255))))
+           (c (- bytes 8))                                       ; where the colour block starts
+           (c0 (logior (nth c b) (ash (nth (+ c 1) b) 8))) (c1 (logior (nth (+ c 2) b) (ash (nth (+ c 3) b) 8))))
+      (if (eq (evenp n) (> c0 c1))
+          b
+          (append (subseq b 0 c) (subseq b (+ c 2) (+ c 4)) (subseq b c (+ c 2)) (subseq b (+ c 4))))))
+
+  (defun texgpu-data (code &optional (n 0))
+    "the 16 texels of RSX texture format CODE as guest bytes (case N of it)"
+    (if (and *texgpu-bc* (member code '(#x86 #x87 #x88)))
+        (texgpu-bc-random code n)
     (case code
       (#x86 (texgpu-bc-colour))
       (#x87 (append (texgpu-le (loop for i below 16 sum (ash (if (logbitp 3 i) 15 0) (* 4 i))) 8)
@@ -72,12 +92,12 @@
                     (texgpu-le (loop for i below 16 sum (ash (if (logbitp 3 i) 0 1) (* 3 i))) 6)
                     (texgpu-bc-colour)))
       (t (let ((f (texfmt-find (+ #x10000 code))))
-           (loop for i below 16 append (texgpu-texel-bytes f i))))))
+           (loop for i below 16 append (texgpu-texel-bytes f i)))))))
 
   (defun texgpu-all ()
     "every format's texels, 256 bytes apart"
-    (loop for code in *texgpu-formats*
-          append (let ((d (texgpu-data code))) (append d (make-list (- 256 (length d)) :initial-element 0))))))
+    (loop for code in *texgpu-formats* for n from 0
+          append (let ((d (texgpu-data code n))) (append d (make-list (- 256 (length d)) :initial-element 0))))))
 
 ;; (define-bytes name form): a typed u8 array computed at compile time
 (defmacro define-bytes (name form)

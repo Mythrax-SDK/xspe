@@ -279,6 +279,8 @@
          " failed " (udec (rsxvk:psh-failed rsxvk:*present-shaders*))
          " untranslated " (udec (rsxvk:psh-untranslated rsxvk:*present-shaders*))
          " textures " (udec (rsxvk:tc-uploads rsxvk:*texcache*))
+         " without a format " (udec (rsxvk:tc-no-format rsxvk:*texcache*))
+         " decoded " (udec (rsxvk:tc-decoded rsxvk:*texcache*))
          " full " (udec (rsxvk:tc-full rsxvk:*texcache*))
          ;; the RSX's own counts, which --no-gpu keeps too (the presenter's above stay 0)
          " rsx draws " (udec (isa.rsx:rsx-draws *gcm-rsx*)) " clears " (udec (isa.rsx:rsx-clears *gcm-rsx*))

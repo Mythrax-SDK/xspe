@@ -50,6 +50,13 @@
 (defparameter *iop-modules* 0)            ; modules "loaded"
 (defparameter *iop-calls* 0)
 (defparameter *iop-unknown* 0)
+(declaim (type (unsigned-byte 32) *iop-fileio-version* *fio-reply* *fio-said*))
+(defparameter *iop-fileio-version* 1000)  ; FILEIO's version: the console's own modules' (Play!'s default),
+                                          ; or the one in the image an IOP reset loaded
+(declaim (type (unsigned-byte 32) *iop-loadfile-version*))
+(defparameter *iop-loadfile-version* 0)   ; LOADFILE's, from the image an IOP reset loaded; 0: the console's own
+(defparameter *fio-reply* 0)              ; where FILEIO's newer protocol puts its answers (flat; 0: not given)
+(defparameter *fio-said* 0)               ; the newer protocol's commands without HLE already said (a bit each)
 
 (defun sif-get-reg (r)
   (declare (type (unsigned-byte 32) r))
@@ -112,8 +119,97 @@
   (let ((s (ee-addr src)))
     (cond ((= dst +rpc-recv+) (setq *sif-data* s *sif-data-size* size))
           ((= dst +sif-cmd-buf+) (sif-command s))
-          ((= dst 0) (when (>= *kern-log* 1) (say 0 "sif: IOP reset requested")))
+          ;; an IOP reset: its command (#x80000003) sent to SUBADDR, which reads 0 (SIF-GET-REG)
+          ((= dst 0)
+           (when (>= *kern-log* 1) (say 0 "sif: IOP reset requested"))
+           (when (= (ram-read32 (+ s 8)) #x80000003) (iop-reset s)))
           (t (guest-move (+ +iop-flat+ (logand dst (- +iop-size+ 1))) s (min size +iop-size+)))))
+  nil)
+
+(defun ident-version (a)
+  "the version in a module's ident at flat A, the four digits after \"PsII\" and its 8-byte name
+   (\"PsIIfileio  2800\") -> 0 when they are not four digits or say less than 1000"
+  (declare (type (unsigned-byte 32) a))
+  (let ((n 0))
+    (declare (type (unsigned-byte 32) n))
+    (dotimes (j 4)
+      (let ((c (ram-read8 (+ a 12 j))))
+        (if (and (>= c 48) (<= c 57))
+            (setq n (+ (* n 10) (- c 48)))
+            (return-from ident-version 0))))
+    (if (>= n 1000) n 0)))
+
+(defun image-name-version (path len)
+  "the version an IOP image's name says (\"IOPRP280.IMG\", \"DNAS280.IMG\": n under 100 is n x 100, else
+   n x 10, as Play!'s IopBios.cpp reads it) -> 0 when the name says none"
+  (declare (type (unsigned-byte 32) path len))
+  (dotimes (i len)
+    (let ((k (cond ((and (<= (+ i 5) len) (= (ram-read8 (+ path i)) 73) (= (ram-read8 (+ path i 1)) 79)
+                         (= (ram-read8 (+ path i 2)) 80) (= (ram-read8 (+ path i 3)) 82)
+                         (= (ram-read8 (+ path i 4)) 80))
+                    5)                                                                  ; IOPRP
+                   ((and (<= (+ i 4) len) (= (ram-read8 (+ path i)) 68) (= (ram-read8 (+ path i 1)) 78)
+                         (= (ram-read8 (+ path i 2)) 65) (= (ram-read8 (+ path i 3)) 83))
+                    4)                                                                  ; DNAS
+                   (t 0))))
+      (unless (= k 0)
+        (let ((n 0) (j (+ i k)))
+          (declare (type (unsigned-byte 32) n j))
+          (loop while (and (< j len) (>= (ram-read8 (+ path j)) 48) (<= (ram-read8 (+ path j)) 57)) do
+            (setq n (+ (* n 10) (- (ram-read8 (+ path j)) 48)) j (+ j 1)))
+          (when (> j (+ i k))
+            (return-from image-name-version (if (< n 100) (* n 100) (* n 10))))))))
+  0)
+
+(declaim (type (unsigned-byte 32) *img-fileio* *img-loadfile*))
+(defparameter *img-fileio* 0)
+(defparameter *img-loadfile* 0)
+
+(defun image-module-versions (path len)
+  "the versions FILEIO's and LOADFILE's modules carry in the IOP image named at flat PATH (LEN bytes), in their
+   idents (\"PsIIfileio  2800\", \"PsIIloadfile2800\"), read from the image on the disc: *IMG-FILEIO* and
+   *IMG-LOADFILE*, 0 for one the image has not (or no image)"
+  (declare (type (unsigned-byte 32) path len))
+  (setq *img-fileio* 0 *img-loadfile* 0)
+  (when (= (cd-lookup path len) 0)
+    ;; sector by sector, the last 16 bytes of one kept in front of the next, for an ident across the two
+    (let* ((mark *stage-top*) (buf (stage-alloc 2064)) (lba *iso-file-lba*) (size *iso-file-size*))
+      (guest-zero buf 2064)
+      (dotimes (k (ceiling size 2048))
+        (guest-move buf (+ buf 2048) 16)
+        (guest-zero (+ buf 16) 2048)
+        (cd-read-bytes lba (* 2048 k) (min 2048 (- size (* 2048 k))) (+ buf 16))
+        (dotimes (i 2048)
+          (let ((a (+ buf i)))
+            (when (and (= *img-fileio* 0) (bytes= a "PsIIfileio  ")) (setq *img-fileio* (ident-version a)))
+            (when (and (= *img-loadfile* 0) (bytes= a "PsIIloadfile")) (setq *img-loadfile* (ident-version a))))))
+      (setq *stage-top* mark)))
+  nil)
+
+(defun iop-reset (p)
+  "the IOP reset command at flat P (ps2sdk's SifIopReset: the argument's length at +16, the argument at +24,
+   \"rom0:UDNL\" then the image to load, such as \"cdrom0:\\IOP\\IOPRP280.IMG;1\"): the modules are the
+   image's, FILEIO's and LOADFILE's versions with them: each module's own in the image, else the one the image's
+   name says (as Play!'s IopBios.cpp); without an image, or one that says no version, the console's own (FILEIO
+   1000, as Play!; LOADFILE's below)"
+  (declare (type (unsigned-byte 32) p))
+  (let* ((arg (+ p 24)) (len (cstr-len arg (min (ram-read32 (+ p 16)) 80))) (sp 0))
+    (declare (type (unsigned-byte 32) arg len sp))
+    (loop while (and (< sp len) (/= (ram-read8 (+ arg sp)) 32)) do (setq sp (+ sp 1)))
+    (loop while (and (< sp len) (= (ram-read8 (+ arg sp)) 32)) do (setq sp (+ sp 1)))
+    (setq *iop-fileio-version* 1000 *iop-loadfile-version* 0)
+    (unless (>= sp len)
+      (let* ((path (+ arg sp)) (plen (- len sp)) (named (image-name-version path plen)))
+        (image-module-versions path plen)
+        (setq *iop-fileio-version* (if (/= *img-fileio* 0) *img-fileio* (if (/= named 0) named 1000))
+              *iop-loadfile-version* (if (/= *img-loadfile* 0) *img-loadfile* named))
+        (when (and (= *img-fileio* 0) (= named 0))
+          (say 0 "iop: reset with " (text path plen) ": no FILEIO version in the image or its name: "
+               "FILEIO is the console's own, version 1000"))
+        (when (>= *kern-log* 1)
+          (say 0 "iop: reset with " (text path plen) ": FILEIO version " (udec *iop-fileio-version*)
+               ", LOADFILE " (udec *iop-loadfile-version*))))))
+  (setq *fio-reply* 0)
   nil)
 
 (defun sif-command (p)
@@ -185,7 +281,7 @@
 (defmacro a32 (i) `(ram-read32 (+ args (* 4 ,i))))
 (defmacro r32 (i v) `(unless (or (= ret 0) (< ret-size (* 4 (+ ,i 1)))) (ram-write32 (+ ret (* 4 ,i)) (wrap 32 ,v))))
 
-;; open files of fileio: their disc sector, size and position
+;; open files of fileio: their disc sector, size and position; *FD-USED* 1 a disc file, 2 the TTY (tty:)
 (declaim (type (simple-array (unsigned-byte 32) (32)) *fd-lba* *fd-size* *fd-pos*)
          (type (simple-array (unsigned-byte 8) (32)) *fd-used*))
 (defparameter *fd-lba* (make-array 32 :element-type '(unsigned-byte 32) :initial-element 0))
@@ -193,47 +289,144 @@
 (defparameter *fd-pos* (make-array 32 :element-type '(unsigned-byte 32) :initial-element 0))
 (defparameter *fd-used* (make-array 32 :element-type '(unsigned-byte 8) :initial-element 0))
 
+(defun version-word (v)
+  "the four digits of version V as a little-endian word of text (2800: \"2800\")"
+  (declare (type (unsigned-byte 32) v))
+  (logior (+ 48 (mod (floor v 1000) 10)) (ash (+ 48 (mod (floor v 100) 10)) 8)
+          (ash (+ 48 (mod (floor v 10) 10)) 16) (ash (+ 48 (mod v 10)) 24)))
+
+(defun fileio-say-version (ret ret-size)
+  "FILEIO's version as its initialisation answers it to flat RET (RET-SIZE bytes): the four digits, then
+   \"....\" in an 8-byte answer (\"1000....\"; Play!'s Iop_FileIo.cpp)"
+  (declare (type (unsigned-byte 32) ret ret-size))
+  (let ((v *iop-fileio-version*))
+    (dotimes (i (min ret-size 8))
+      (ram-write8 (+ ret i) (if (< i 4)
+                                (+ 48 (mod (floor v (case i (0 1000) (1 100) (2 10) (t 1))) 10))
+                                46))))
+  nil)
+
+(defun fio-open (name)
+  "open the cdrom0: file, or the TTY (tty:), named at flat NAME -> its descriptor, or -2 (not found) or -24 (no
+   descriptor left)"
+  (declare (type (unsigned-byte 32) name))
+  (when (bytes= name "tty")                                                         ; tty:, tty0:
+    (let ((fd 0))
+      (declare (type (unsigned-byte 32) fd))
+      (loop for i from 3 below 32 do (when (= (aref *fd-used* i) 0) (setq fd i) (return)))
+      (return-from fio-open (if (= fd 0) -24 (progn (setf (aref *fd-used* fd) 2) fd)))))
+  (if (and (= (ram-read8 name) 99) (= (cd-lookup name (cstr-len name 256)) 0))   ; "c"drom0:
+      (let ((fd 0))
+        (declare (type (unsigned-byte 32) fd))
+        (loop for i from 3 below 32 do (when (= (aref *fd-used* i) 0) (setq fd i) (return)))
+        (if (= fd 0)
+            -24
+            (progn (setf (aref *fd-used* fd) 1 (aref *fd-lba* fd) *iso-file-lba* (aref *fd-size* fd) *iso-file-size*
+                         (aref *fd-pos* fd) 0)
+                   (when (>= *kern-log* 1) (say 0 "fileio: open " (text name (cstr-len name 256)) " -> " (udec fd)))
+                   fd)))
+      (progn
+        (when (>= *kern-log* 1) (say 0 "fileio: cannot open " (text name (cstr-len name 256))))
+        -2)))
+
+(defun fio-read (fd buf size)
+  "SIZE bytes of open file FD to flat BUF -> the bytes read (none from the TTY), or -9 (FD not open)"
+  (declare (type (unsigned-byte 32) fd buf size))
+  (case (aref *fd-used* fd)
+    (0 -9)
+    (2 0)
+    (t
+      (let ((n (min size (- (aref *fd-size* fd) (min (aref *fd-pos* fd) (aref *fd-size* fd))))))
+        (cd-read-bytes (aref *fd-lba* fd) (aref *fd-pos* fd) n buf)
+        (setf (aref *fd-pos* fd) (+ (aref *fd-pos* fd) n))
+        n))))
+
+(defun fio-write (fd buf size)
+  "SIZE bytes at flat BUF written to FD: descriptors 1 and 2, and those of tty:, are the TTY, whose bytes go to
+   the console as they are, as the PS3's sys_tty_write does -> SIZE; a disc file takes none -> -5 (EIO, as [PS2SDK]
+   cdvdman.c's cdrom device answers); -9 for a descriptor no file has"
+  (declare (type (unsigned-byte 32) fd buf size))
+  (cond ((or (= fd 1) (= fd 2) (= (aref *fd-used* fd) 2))
+         (unless (or (= buf 0) (= size 0)) (host-write-bytes buf size))
+         size)
+        ((= (aref *fd-used* fd) 0) -9)
+        (t -5)))
+
+(defun fio-seek (fd off whence)
+  "the position of open file FD set from OFF and WHENCE (0 the start, 1 here, 2 the end) -> the new position"
+  (declare (type (unsigned-byte 32) fd whence) (type (signed-byte 64) off))
+  (let ((base (case whence (0 0) (1 (aref *fd-pos* fd)) (t (aref *fd-size* fd)))))
+    (setf (aref *fd-pos* fd) (wrap 32 (max 0 (+ base off))))
+    (aref *fd-pos* fd)))
+
+(defun fio-getstat (st clear name)
+  "the stat of the file named at flat NAME to flat ST (0: nowhere), CLEAR bytes zeroed first (mode, attribute,
+   size: Play!'s Ioman::STAT) -> 0, or -2 (not found)"
+  (declare (type (unsigned-byte 32) st clear name))
+  (if (= (cd-lookup name (cstr-len name 256)) 0)
+      (progn (unless (= st 0)
+               (guest-zero st clear)
+               (ram-write32 st #x2124) (ram-write32 (+ st 4) 0) (ram-write32 (+ st 8) *iso-file-size*))
+             0)
+      -2))
+
 (defun iop-fileio (fn args ret ret-size)
-  "FILEIO (#x80000001), the old protocol (Play!'s FileIoHandler1000): 0 open(flags, name), 1
-   close(fd), 2 read(fd, ee buffer, size), 3 write, 4 lseek(fd, offset, whence), 12 getstat
-   (stat, name) -> 1 (answered)"
+  "FILEIO (#x80000001). #xFF, its initialisation, answers the module's version as text, which the EE's library
+   compares with its own; the version picks the protocol of the other functions (Play!'s Iop_FileIo.cpp): from
+   2200 the newer one (IOP-FILEIO-2200), whose initialisation gives the buffer its answers go to; before, the old
+   one (Play!'s FileIoHandler1000; 2100's open has a second word before the name, FileIoHandler2100): 0
+   open(flags, name), 1 close(fd), 2 read(fd, ee buffer, size), 3 write(fd, ee buffer, size, FIO-WRITE), 4
+   lseek(fd, offset, whence), 12 getstat(stat, name) -> 1 (answered)"
   (declare (type (unsigned-byte 32) fn args ret ret-size))
-  (case fn
-    (0 (let ((name (+ args 4)))
-         (if (and (= (ram-read8 name) 99) (= (cd-lookup name (cstr-len name 256)) 0))   ; "c"drom0:
-             (let ((fd 0))
-               (declare (type (unsigned-byte 32) fd))
-               (loop for i from 3 below 32 do (when (= (aref *fd-used* i) 0) (setq fd i) (return)))
-               (if (= fd 0)
-                   (r32 0 -24)
-                   (progn (setf (aref *fd-used* fd) 1 (aref *fd-lba* fd) *iso-file-lba* (aref *fd-size* fd) *iso-file-size*
-                                (aref *fd-pos* fd) 0)
-                          (when (>= *kern-log* 1) (say 0 "fileio: open " (text name (cstr-len name 256)) " -> " (udec fd)))
-                          (r32 0 fd))))
-             (progn
-               (when (>= *kern-log* 1) (say 0 "fileio: cannot open " (text name (cstr-len name 256))))
-               (r32 0 -2)))))
-    (1 (let ((fd (logand (a32 0) 31))) (setf (aref *fd-used* fd) 0) (r32 0 0)))
-    (2 (let* ((fd (logand (a32 0) 31)) (buf (ee-addr (a32 1))) (size (a32 2)))
-         (if (= (aref *fd-used* fd) 0)
-             (r32 0 -9)
-             (let ((n (min size (- (aref *fd-size* fd) (min (aref *fd-pos* fd) (aref *fd-size* fd))))))
-               (cd-read-bytes (aref *fd-lba* fd) (aref *fd-pos* fd) n buf)
-               (setf (aref *fd-pos* fd) (+ (aref *fd-pos* fd) n))
-               (r32 0 n)))))
-    (3 (r32 0 (a32 2)))
-    (4 (let* ((fd (logand (a32 0) 31)) (off (sext 32 (a32 1))) (whence (a32 2))
-              (base (case whence (0 0) (1 (aref *fd-pos* fd)) (t (aref *fd-size* fd)))))
-         (setf (aref *fd-pos* fd) (wrap 32 (max 0 (+ base off))))
-         (r32 0 (aref *fd-pos* fd))))
-    (12 (let ((name (+ args 4)))
-          (if (= (cd-lookup name (cstr-len name 256)) 0)
-              (let ((st (ee-addr (a32 0))))
-                (guest-zero st 64)
-                (ram-write32 st #x2124) (ram-write32 (+ st 4) 0) (ram-write32 (+ st 8) *iso-file-size*)
-                (r32 0 0))
-              (r32 0 -2))))
-    (t (r32 0 0)))
+  (cond
+    ((= fn #xFF)
+     (unless (= ret 0) (fileio-say-version ret ret-size))
+     (when (>= *iop-fileio-version* 2200) (setq *fio-reply* (ee-addr (a32 0)))))
+    ((>= *iop-fileio-version* 2200) (iop-fileio-2200 fn args ret ret-size))
+    (t
+     (case fn
+       (0 (r32 0 (fio-open (+ args (if (>= *iop-fileio-version* 2100) 8 4)))))
+       (1 (let ((fd (logand (a32 0) 31))) (setf (aref *fd-used* fd) 0) (r32 0 0)))
+       (2 (r32 0 (fio-read (logand (a32 0) 31) (ee-addr (a32 1)) (a32 2))))
+       (3 (r32 0 (fio-write (logand (a32 0) 31) (ee-addr (a32 1)) (a32 2))))
+       (4 (r32 0 (fio-seek (logand (a32 0) 31) (sext 32 (a32 1)) (a32 2))))
+       (12 (r32 0 (fio-getstat (ee-addr (a32 0)) 64 (+ args 4))))
+       (t (r32 0 0)))))
+  1)
+
+(defun iop-fileio-2200 (fn args ret ret-size)
+  "FILEIO's newer protocol (from version 2200: Play!'s FileIoHandler2200). A command starts with three words of
+   the EE's (a semaphore, a result pointer and size); the call answers 1 at once, and the command's answer, those
+   three words with the command's number, its result and three more, goes to the buffer the initialisation gave,
+   then a SIF command #x80000011 (a header alone) tells the EE's library, which signals the semaphore. 0
+   open(flags, ., name), 1 close(fd), 2 read(fd, ee buffer, size), 3 write, 4 lseek(fd, offset, whence), 12
+   getstat(stat, name): its answer carries the stat buffer's address and the stat, which the EE's library
+   copies there. Another command answers -1, said once and counted as a call without HLE -> 1 (answered)"
+  (declare (type (unsigned-byte 32) fn args ret ret-size))
+  (let* ((reply *fio-reply*)
+         (result
+           (case fn
+             (0 (fio-open (+ args 20)))
+             (1 (let ((fd (logand (a32 3) 31))) (setf (aref *fd-used* fd) 0) 0))
+             (2 (fio-read (logand (a32 3) 31) (ee-addr (a32 4)) (a32 5)))
+             (3 (fio-write (logand (a32 3) 31) (ee-addr (a32 4)) (a32 5)))
+             (4 (fio-seek (logand (a32 3) 31) (sext 32 (a32 4)) (a32 5)))
+             (12 (fio-getstat (if (= reply 0) 0 (+ reply 24)) 40 (+ args 16)))
+             (t (setq *iop-unknown* (+ *iop-unknown* 1))
+                (unless (logbitp (logand fn 31) *fio-said*)
+                  (setq *fio-said* (logior *fio-said* (ash 1 (logand fn 31))))
+                  (say 0 "fileio: command " (udec fn) " has no HLE: it answers -1"))
+                -1))))
+    (unless (= reply 0)
+      (ram-write32 reply (a32 0)) (ram-write32 (+ reply 4) fn) (ram-write32 (+ reply 8) (a32 1))
+      (ram-write32 (+ reply 12) (a32 2)) (ram-write32 (+ reply 16) (wrap 32 result))
+      (if (= fn 12)
+          (ram-write32 (+ reply 20) (a32 3))
+          (dotimes (i 3) (ram-write32 (+ reply 20 (* 4 i)) 0))))
+    (let ((s *sifq-stage*))
+      (setf (aref s 0) 16 (aref s 1) 0 (aref s 2) #x80000011 (aref s 3) 0)
+      (sifq-push 4))
+    (r32 0 1))
   1)
 
 (defun iop-cdvd (sid fn args args-size ret ret-size)
@@ -383,10 +576,11 @@
      1)
     ((= sid #x80000006)                                    ; LOADFILE: 0 load module (Play!'s Loadcore)
      (if (= fn #xFF)
-         ;; its initialisation answers the module's version, which the EE's library compares
-         ;; with its own (Play!'s CLoadcore::Initialize answers "2020" or "2000" by game): here
-         ;; "2710", the release of Vib-Ripple's libraries (TODO: chosen by the game)
-         (r32 0 #x30313732)
+         ;; its initialisation answers the module's version, four digits, which the EE's library
+         ;; compares with its own: the version of the image an IOP reset loaded; before one, the
+         ;; console's own, here "2710", the release of Vib-Ripple's libraries (TODO: the console's;
+         ;; Play!'s CLoadcore::Initialize answers "2020" or "2000" by game, else "....")
+         (r32 0 (if (= *iop-loadfile-version* 0) #x30313732 (version-word *iop-loadfile-version*)))
          (progn
            (when (= fn 0)
              (setq *iop-modules* (+ *iop-modules* 1))

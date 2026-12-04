@@ -1,0 +1,6 @@
+summary: passed=64 failed=2 skipped=3 crashed=0
+skip selfcheck: nan never compares equal (unavailable)
+skip selfcheck: no budget is large enough to accept a nan (unavailable)
+skip selfcheck: absolute tolerance never accepts a nan (unavailable)
+fail support: there is a corner of the memory card to write in and read back
+fail libc: strtod and strtol read hex floats, overflow with ERANGE and take base 0's prefixes

@@ -50,5 +50,9 @@ ok tile info bad enum
 ok tiled pitches
 ok flip immediate
 ok flip immediate, bad id
-gcm: 15335 commands, 4 flips
+ok a handler call runs
+ok the next call waits for it
+ok the game creates a thread
+ok the next call runs beside it
+gcm: 15338 commands, 6 flips
 [exit 0]

@@ -1,0 +1,20 @@
+ok GIF_STAT: nothing masked
+ok MSKPATH3 1: GIF_STAT's M3P
+ok a GIF channel started while masked waits: STR
+ok its packet is not in the GS, its CIS clear
+ok GIF_STAT: M3P, P3Q, the FIFO holds its 2 quadwords
+ok MSKPATH3 0: GIF_STAT
+ok the channel ran: STR clear, TEST_1, CIS
+ok GIF_MODE M3R: GIF_STAT bit 0
+ok masked by GIF_MODE: the channel waits
+ok M3R gone: it ran
+ok both masks: GIF_STAT, the channel waits
+ok M3R gone, M3P still on: still waits
+ok both gone: it ran
+ok MSKPATH3 0 in VIF1's transfer: both channels ran
+ok a chain of cnt 3, next, end 2: FQC 5
+ok the chain ran
+ok refe of 40: FQC 16, the FIFO full
+ok it ran
+ok VIF0's code #x06 masks nothing
+[exit 0]

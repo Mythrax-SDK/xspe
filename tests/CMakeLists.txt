@@ -127,6 +127,8 @@ xspe_eval_test(core_wmem ${XSPE_CORE} ${xspe_tests}/core/wmem.lisp ${xspe_tests}
 # the normalized vocabulary (docs/norm.md) on a test ISA, evaluated and lowered
 xspe_eval_test(core_norm ${XSPE_CORE} ${xspe_tests}/core/nisa.lisp ${xspe_tests}/core/norm.lisp)
 xspe_eval_test(core_float ${XSPE_CORE} ${xspe_tests}/core/float.lisp)
+# BC1, BC2 and BC3 blocks decoded, against the Khronos Data Format spec's equations (src/core/bc.lisp)
+xspe_eval_test(core_bc ${XSPE_CORE} ${xspe_tests}/core/bc.lisp)
 # the build's switches as a model (cmake/switch.cmake, docs/design.md "Build switches")
 xspe_eval_test(core_build ${XSPE_CORE} ${xspe_tests}/core/build.lisp)
 # the generic CPU cost model (src/core/cost/generic.lisp) and pricing by semantics
@@ -197,7 +199,7 @@ else()
     set(xspe_ps3_tests)
     set(xspe_ps3_late_tests)
 endif()
-foreach(area lib xcc ${xspe_test_areas} ${xspe_present_tests} ${xspe_ps3_tests} isel rec run ${xspe_ps3_late_tests} sys/ps1 sys/ps2 sys/n64 sys/ps4 sys/ps5 sys/horizon sys/vita)
+foreach(area lib xcc ${xspe_test_areas} ${xspe_present_tests} ${xspe_ps3_tests} isel rec run ${xspe_ps3_late_tests} sys/ps1 sys/ps2 sys/n64 sys/ps4 sys/ps5 sys/horizon sys/vita amberlith)
     if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${area}/tests.cmake)
         include(${CMAKE_CURRENT_SOURCE_DIR}/${area}/tests.cmake)
     endif()

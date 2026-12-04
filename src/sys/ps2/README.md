@@ -14,7 +14,7 @@ needed or read.
 | `bus0.lisp` | loaded before the ISAs: the EE's loads, stores and fetches go through the bus (`src/isa/mips/state.lisp`, "A machine's bus") |
 | `mem.lisp` | the EE's memory map (RAM and its mirrors, kseg0/1, the kernel's fixed TLB mappings, scratchpad, VU memories, IOP RAM, the registers, the GS) and the bus functions |
 | `io.lisp` | the registers at `#x10000000`: INTC, the four timers, GIF/VIF/DMAC registers, the FIFOs, SIF, KPUTCHAR |
-| `dmac.lisp` | the DMA controller: normal and source chain transfers (all tag IDs, TTE, call/ret, IRQ), fromSPR/toSPR, GS readback through VIF1, D_STAT's interrupts; the GIF's three paths |
+| `dmac.lisp` | the DMA controller: normal and source chain transfers (all tag IDs, TTE, call/ret, IRQ), fromSPR/toSPR, GS readback through VIF1, D_STAT's interrupts; the GIF's three paths, PATH3's mask (GIF_MODE's M3R, VIF1's MSKPATH3: the GIF channel waits for it, GIF_STAT's P3Q and FQC say its FIFO); CPCOND0 (BC0T/BC0F) from D_STAT's CIS and D_PCR's CPC |
 | `vu.lisp` | VU0/VU1 and VIF0/VIF1 in the machine: PATH1 (XGKICK), PATH2 (DIRECT), VIF interrupts, VU0 shared with the EE's COP2 (VCALLMS) |
 | `kern.lisp` | the EE kernel: threads, the scheduler, semaphores, interrupt handlers and their dispatch, alarms |
 | `sys.lisp` | the syscalls (numbers as ps2sdk's `syscallnr.h`), the custom syscall table |
@@ -32,9 +32,13 @@ Hz): VBLANK start (INTC 2), the GS's VSINT, the picture, the pads;
 VBLANK end 22 lines later (INTC 3). Timers count from the cycle they were
 set at. The EE runs in slices of at most 2000 instructions that end at
 the next event, at a syscall or an exception; between them the IOP's
-answers are delivered and interrupts taken. Transfers (DMA, GIF, VIF, VU
-programs) run to their end when started. With no thread ready the clock
-jumps to the next event.
+answers are delivered and interrupts taken. An INTC line's interrupt is
+taken after the first read of I_STAT that sees it, or 64 cycles after it
+rose (the EE runs one instruction at a time meanwhile): a program polling
+I_STAT for a line whose handler is on reads it, as on the console, where
+the line rises during the uncached read (`io.lisp`). Transfers (DMA, GIF,
+VIF, VU programs) run to their end when started. With no thread ready the
+clock jumps to the next event.
 
 ## The kernel (`kern.lisp`, `sys.lisp`)
 
@@ -46,7 +50,9 @@ WakeupThread, Suspend/Resume, AddIntcHandler / AddDmacHandler chains
 alarms (in H-blanks), SetGsCrt, GsPutIMR/GsGetIMR, SetVSyncFlag,
 SetSyscall (a table in RAM at `#x10000`, where Play!'s is, so that
 libkernel's FindAddress finds and patches it), SetupThread / SetupHeap,
-the SIF syscalls, GetOsdConfigParam (Japanese, 4:3). Handlers return to
+the SIF syscalls, GetOsdConfigParam (Japanese, 4:3), Deci2Call as a
+console with no DECI2 host (sockets open, sends refused with
+DECI2_ERR_NOROUTE, kputs to the log). Handlers return to
 `addiu v1, zero, -#x1000; syscall` at `#x1000`, threads' functions to
 ExitThread at `#x1010`, custom syscalls to `#x1020`. Not done: event
 flags (counted as TODO calls), ExecPS2/LoadExecPS2, the TLB syscalls.
@@ -58,13 +64,18 @@ SIF libraries, in the game, talk to the description: SifSetDma's
 transfers to the IOP's command buffer are commands (INIT, BIND, CALL,
 RDATA, SET_SREG, MSIFRPC's); data to other IOP addresses lands in the
 IOP's RAM; answers are queued and delivered one at a time with SIF0's
-DMA interrupt. Every bind succeeds. Servers:
+DMA interrupt. Every bind succeeds. An IOP reset (its command sent to
+address 0, SUBADDR as read here) loads an image's modules: FILEIO's and
+LOADFILE's versions become those their modules carry in the image
+(`PsIIfileio  2800`, `PsIIloadfile2800`), else the one its name says
+(`IOPRP280.IMG`, `DNAS280.IMG`: 2800), else the console's own (FILEIO
+1000, said with the image's name). Servers:
 
 | Server | What |
 |---|---|
-| `#x80000001` FILEIO | open/close/read/lseek/getstat of `cdrom0:` files (the old protocol, Play!'s FileIoHandler1000) |
+| `#x80000001` FILEIO | its init answers the module's version (`1000....`, which the EE's library compares with its own); open/close/read/lseek/getstat of `cdrom0:` files in the version's protocol: before 2200 the old one (Play!'s FileIoHandler1000, 2100's open), from 2200 the newer one, each answer written to the buffer the init gave and told with a SIF command `#x80000011` (FileIoHandler2200; its other commands answer -1, said once) |
 | `#x80000003` | the IOP heap: allocations |
-| `#x80000006` LOADFILE | modules "load" (logged; their servers are HLE or answer 0); its init answers the version `2710` |
+| `#x80000006` LOADFILE | modules "load" (logged; their servers are HLE or answer 0); its init answers the version: the reset image's, before a reset `2710` |
 | `#x80000592`-`#x8000059C` CDVDFSV | init, disk type (CD or DVD from the image), status, reads to EE memory, SearchFile, disk ready |
 | `#x80000400` MCSERV | a formatted, empty card in each port |
 | `#x80000100` ... PADMAN | the pad areas, written at each vertical blank from the platform's pad (`--pad-script`) |
