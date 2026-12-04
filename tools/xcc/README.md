@@ -63,12 +63,29 @@ The convention is `lower.c`'s. The ISA knows only `r254`.
 | Register | Use |
 | --- | --- |
 | `r0` to `r7` | The arguments. `r0` also holds the result. Each is zero-extended from the width of its C type. |
-| `r16` and up | The values of the expression that is worked out: the value at depth d is in r(16 + d). A call keeps the values below its depth in the frame. |
+| `r16` to `r79` | The values of the expression that is worked out: the value at depth d is in r(16 + d). A call keeps the values below its depth in the frame. |
 | `r254` | The return address |
 | `r255` | The stack pointer. A frame is a multiple of 16 bytes: the return address, the kept values, then each parameter and local object. |
 
-Each object lives in the frame. No object stays in a register from one
-statement to the next: that assignment of registers is not done yet.
+A scalar parameter or local object whose address is not taken can live in
+a register, `r80` to `r252`, for as long as it is live. The analysis is in
+`lower.c`, "objects in registers":
+
+- Each node of a function has a position, in the order in which the code
+  works the expressions out. An object is live from its declaration to its
+  last use. A use in a loop keeps an object that is declared before the loop
+  live to the loop's end.
+- A use counts 8 times more for each loop around it. A call in the live
+  range costs a store and a load with the same weight: the callee has the
+  same registers, and the caller keeps what is live in the frame.
+- The objects with the largest gain get registers first. Two objects share
+  a register when their live ranges do not meet. An object with no gain
+  stays in the frame, as does each array, struct and object whose address is
+  taken.
+
+An operator reads an object's register directly where that is safe. Other
+expressions still copy the value to an expression register first.
+`--frame` keeps each object in the frame.
 
 A conversion is `zext` (to a narrower type) or `sext` (from a signed type to
 a wider one). A value of type `bool` is 0 or 1 in 8 bits.
@@ -83,7 +100,9 @@ above 32752 bytes, and a big-endian target.
 
 ## Not done
 
-- Objects in registers, and each item that the lowering refuses.
+- Each item that the lowering refuses. Liveness is by position in the text,
+  not by the flow of control, and most expressions do not yet use an object's
+  register as an operand.
 - Inline assembly, which the bitcode will carry with its operands, and
   `tools/as`.
 - The layout of bit-fields is the System V x86-64 one for all targets.

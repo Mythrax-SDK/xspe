@@ -6,13 +6,14 @@
  * The convention is this file's, not the ISA's:
  *   r0..r7     the arguments and, in r0, the result, each zero-extended
  *              from the width of its C type
- *   r16..      the values of the expression being worked out: the value at
+ *   r16..r79   the values of the expression being worked out: the value at
  *              depth d is in r(16 + d)
  *   r254       the return address (the ISA's), r255 the stack pointer
  * A function's frame, from r255 up: the return address, a slot for each
- * expression value that a call has to keep, then every parameter and local
- * object. Every object lives in the frame so far: no object is in a register
- * between two statements.
+ * expression value that a call has to keep, then a slot for every parameter
+ * and local object. A scalar object whose address is not taken can live in a
+ * register, r80 to r252, while it is live ("objects in registers" below);
+ * its slot then holds it only while a call runs.
  *
  * The unit is lowered twice. The first pass gives each label its address and
  * each function its frame; the second writes the words. Both passes write the
@@ -59,7 +60,9 @@ static const struct {
 #define R_LR 254
 #define R_SP 255
 #define R_T 16			/* the first expression register */
-#define MAXD 200		/* the deepest expression value */
+#define MAXD 60			/* the deepest expression value */
+#define R_OBJ 80			/* the first register of an object */
+#define R_OBJ_END 253		/* one past the last */
 #define MAXARG 8
 #define NOOFF 0xffffffffu
 
@@ -77,6 +80,13 @@ static struct {
 	uint32_t *fnlab;		/* a function symbol's label */
 	uint32_t *caselab;		/* a case node's label */
 	uint32_t *stroff;		/* a string node's place in the data */
+	/* objects in registers (the analysis below) */
+	uint8_t *symreg;		/* a symbol's register, 0: the frame */
+	uint32_t *sdecl, *shi;		/* where it is declared and last live */
+	uint64_t *sweight;		/* its uses, weighted by loop depth */
+	uint32_t *npos;			/* a node's position in its function */
+	uint32_t *regsym, nregsym, cregsym;	/* the symbols with a register */
+	uint32_t *fregs;		/* a function's first entry in regsym */
 	uint8_t *data;
 	uint32_t ndata, cdata;
 	/* the function being lowered */
@@ -501,6 +511,233 @@ init_data(uint32_t t, uint32_t n, uint32_t off)
 		L.data[off + i] = (uint8_t)((uint64_t)v >> (8 * i));
 }
 
+/* ---- objects in registers ----
+ *
+ * A scalar parameter or local object whose address is not taken can live in
+ * a register for as long as it is live. Each node of a function gets a
+ * position in the order of the text. An object is live from its declaration
+ * to its last use; a use inside a loop that the declaration is outside of
+ * keeps it live to the end of that loop. The positions follow the order in
+ * which gen() works an expression out, so that a read after a call in the
+ * code is after it here too. A use counts 8 times more for each
+ * loop around it. A call inside the live range costs a store and a load, with
+ * the same weight, since the callee has the same registers and the caller
+ * keeps what is live. The objects with the largest gain get registers first;
+ * two objects share a register when their live ranges do not meet. An object
+ * with no gain, or with no register left, stays in the frame.
+ */
+static struct {
+	uint32_t *sym, n, cap;		/* the candidates of the function */
+	uint32_t *cpos, ncall, ccall;	/* each call's position and weight */
+	uint64_t *cw;
+	uint32_t counter;
+} AN;
+
+static int
+candidate(uint32_t s)
+{
+	uint32_t t = ct_unqual(S_.ty[s]);
+	int k = CT.kind[t];
+
+	return (S_.kind[s] == CS_LOCAL || S_.kind[s] == CS_PARAM) && !S_.addr_taken[s] &&
+	    k != CT_ARRAY && k != CT_FUNC && tw(t, NULL) >= 0 &&
+	    !(CT.qual[S_.ty[s]] & CQ_VOLATILE);
+}
+
+static void
+an_add(uint32_t s, uint32_t pos)
+{
+	if (AN.n == AN.cap) {
+		AN.cap = newcap(AN.cap, AN.n + 1);
+		AN.sym = xrealloc(AN.sym, AN.cap * sizeof *AN.sym);
+	}
+	AN.sym[AN.n++] = s;
+	L.sdecl[s] = L.shi[s] = pos;
+	L.sweight[s] = 0;
+	L.symreg[s] = 1;		/* a candidate, until the choice */
+}
+
+static uint64_t
+weight(int depth)
+{
+	return 1ull << (3 * (depth > 6 ? 6 : depth));
+}
+
+static void
+an_walk(uint32_t n, int depth)
+{
+	uint32_t pos, i, s, st;
+	int k;
+
+	if (n == 0)
+		return;
+	pos = ++AN.counter;
+	L.npos[n] = pos;
+	k = A_.kind[n];
+	switch (k) {
+	case CA_NUM: case CA_FNUM: case CA_CHARLIT: case CA_STR: case CA_SIZEOF_T:
+	case CA_BREAK: case CA_CONTINUE: case CA_GOTO: case CA_EMPTY: case CA_TYPEDEF:
+		return;
+	case CA_ID:
+		s = (uint32_t)A_.iv[n];
+		if (L.symreg[s]) {
+			L.shi[s] = pos;
+			L.sweight[s] += weight(depth);
+		}
+		return;
+	case CA_DECL: case CA_GDECL:
+		s = (uint32_t)A_.iv[n];
+		if (candidate(s) && !(A_.a[n] && (A_.kind[A_.a[n]] == CA_INIT ||
+		    A_.kind[A_.a[n]] == CA_STR)))
+			an_add(s, pos);
+		an_walk(A_.a[n], depth);
+		if (L.symreg[s] && A_.a[n])
+			L.sweight[s] += weight(depth);
+		return;
+	case CA_BLOCK: case CA_INIT:
+		for (i = 0; i < A_.b[n]; i++)
+			an_walk(A_.lst[A_.a[n] + i], depth);
+		return;
+	case CA_CALL:
+		/* in the order call() works them out: the arguments, then
+		 * the callee */
+		for (i = 0; i < A_.c[n]; i++)
+			an_walk(A_.lst[A_.b[n] + i], depth);
+		an_walk(A_.a[n], depth);
+		/* the call itself comes after its arguments */
+		L.npos[n] = ++AN.counter;
+		if (AN.ncall == AN.ccall) {
+			AN.ccall = newcap(AN.ccall, AN.ncall + 1);
+			AN.cpos = xrealloc(AN.cpos, AN.ccall * sizeof *AN.cpos);
+			AN.cw = xrealloc(AN.cw, AN.ccall * sizeof *AN.cw);
+		}
+		AN.cpos[AN.ncall] = L.npos[n];
+		AN.cw[AN.ncall++] = weight(depth);
+		return;
+	case CA_WHILE: case CA_DO: case CA_FOR:
+		if (k == CA_FOR) {
+			an_walk(A_.a[n], depth);
+			st = ++AN.counter;
+			an_walk(A_.b[n], depth + 1);
+			an_walk(A_.c[n], depth + 1);
+			an_walk(A_.d[n], depth + 1);
+		} else {
+			st = pos;
+			an_walk(A_.a[n], depth + 1);
+			an_walk(A_.b[n], depth + 1);
+		}
+		/* what is used in the loop and declared before it is live to
+		 * the loop's end: the next turn reads it */
+		for (i = 0; i < AN.n; i++) {
+			s = AN.sym[i];
+			if (L.shi[s] >= st && L.sdecl[s] < st)
+				L.shi[s] = AN.counter;
+		}
+		return;
+	case CA_COND: case CA_IF:
+		an_walk(A_.a[n], depth);
+		an_walk(A_.b[n], depth);
+		an_walk(A_.c[n], depth);
+		return;
+	case CA_INDEX:
+		/* as addr() does: the pointer first, also in i[p] */
+		if (!isptr(A_.ty[A_.a[n]])) {
+			an_walk(A_.b[n], depth);
+			an_walk(A_.a[n], depth);
+			return;
+		}
+		an_walk(A_.a[n], depth);
+		an_walk(A_.b[n], depth);
+		return;
+	case CA_BIN: case CA_LAND: case CA_LOR: case CA_ASSIGN: case CA_COMMA:
+	case CA_SWITCH:
+		an_walk(A_.a[n], depth);
+		an_walk(A_.b[n], depth);
+		return;
+	}
+	an_walk(A_.a[n], depth);
+}
+
+/* the registers of function fn's objects */
+static void
+analyse(uint32_t fn)
+{
+	uint32_t i, j, k, r;
+
+	AN.n = AN.ncall = AN.counter = 0;
+	for (i = 0; i < A_.d[fn]; i++) {
+		uint32_t ps = A_.lst[A_.c[fn] + i];
+
+		if (candidate(ps))
+			an_add(ps, 0);
+	}
+	an_walk(A_.a[fn], 0);
+	L.fregs[L.fi] = L.nregsym;
+	/* the gain: the uses, less a store and a load at each call it is
+	 * live at */
+	for (i = 0; i < AN.n; i++) {
+		uint32_t s = AN.sym[i];
+		uint64_t cost = 0;
+
+		for (j = 0; j < AN.ncall; j++)
+			if (L.sdecl[s] < AN.cpos[j] && AN.cpos[j] <= L.shi[s])
+				cost += 2 * AN.cw[j];
+		L.symreg[s] = 0;
+		L.sweight[s] = L.sweight[s] > cost ? L.sweight[s] - cost : 0;
+	}
+	/* the largest gain first (a selection sort: the lists are short);
+	 * equal gains in the order of declaration */
+	for (i = 0; i < AN.n; i++) {
+		uint32_t best = i, s;
+
+		for (j = i + 1; j < AN.n; j++)
+			if (L.sweight[AN.sym[j]] > L.sweight[AN.sym[best]])
+				best = j;
+		s = AN.sym[best];
+		for (j = best; j > i; j--)
+			AN.sym[j] = AN.sym[j - 1];
+		AN.sym[i] = s;
+		if (L.sweight[s] == 0)
+			continue;
+		for (r = R_OBJ; r < R_OBJ_END; r++) {
+			for (k = L.fregs[L.fi]; k < L.nregsym; k++) {
+				uint32_t o = L.regsym[k];
+
+				if (L.symreg[o] == r && L.sdecl[s] <= L.shi[o] &&
+				    L.sdecl[o] <= L.shi[s])
+					break;
+			}
+			if (k == L.nregsym)
+				break;
+		}
+		if (r == R_OBJ_END)
+			continue;
+		L.symreg[s] = (uint8_t)r;
+		if (L.nregsym == L.cregsym) {
+			L.cregsym = newcap(L.cregsym, L.nregsym + 1);
+			L.regsym = xrealloc(L.regsym, L.cregsym * sizeof *L.regsym);
+		}
+		L.regsym[L.nregsym++] = s;
+	}
+	L.fi++;
+	L.fregs[L.fi] = L.nregsym;
+}
+
+/* the objects in registers that are live at the call n: kept in their
+ * frame slots while the callee runs */
+static void
+keep(uint32_t n, int op)
+{
+	uint32_t k, p = L.npos[n];
+
+	for (k = L.fregs[L.fi]; k < L.fregs[L.fi + 1]; k++) {
+		uint32_t s = L.regsym[k];
+
+		if (L.sdecl[s] < p && p <= L.shi[s])
+			mem(op, tw(S_.ty[s], NULL), L.symreg[s], R_SP, local_off(s));
+	}
+}
+
 /* ---- expressions ---- */
 
 static void gen(uint32_t n, int d);
@@ -600,42 +837,93 @@ load(uint32_t t, int d)
 	mem(O_LD, need(t, NULL, "a value"), R(d), R(d), 0);
 }
 
-/* op on R(d) of type ta and R(d + 1) of type tb, to R(d); the result's type */
-static uint32_t
-binary(int64_t op, uint32_t ta, uint32_t tb, int d)
+/* whether conv() writes an instruction for this pair of types */
+static int
+converts(uint32_t from, uint32_t to)
 {
-	uint32_t a = R(d), b = R(d + 1), s = R(d + 2), tu;
+	int fs, fw, tw_;
+
+	if (CT.kind[ct_unqual(to)] == CT_VOID || CT.kind[ct_unqual(from)] == CT_VOID)
+		return 0;
+	fw = need(from, &fs, "a conversion from a value");
+	tw_ = need(to, NULL, "a conversion to a value");
+	if (isbool(to))
+		return !isbool(from);
+	return tw_ < fw || (tw_ > fw && fs);
+}
+
+/* the value in src as a value of type to: src itself where no instruction
+ * is needed (src can be an object's register, which is not written), else
+ * dst */
+static uint32_t
+cv(uint32_t src, uint32_t dst, uint32_t from, uint32_t to, uint32_t s)
+{
+	if (!converts(from, to))
+		return src;
+	move(dst, src);
+	conv(dst, from, to, s);
+	return dst;
+}
+
+/* an expression's value: the register of an object that lives in one, with
+ * no instruction, else R(d) */
+static uint32_t
+val(uint32_t n, int d)
+{
+	if (A_.kind[n] == CA_ID && L.symreg[A_.iv[n]])
+		return L.symreg[A_.iv[n]];
+	gen(n, d);
+	return R(d);
+}
+
+/* an operand that nothing can change or clobber: the other operand can be
+ * read first */
+static int
+simple(uint32_t n)
+{
+	return A_.kind[n] == CA_NUM || A_.kind[n] == CA_CHARLIT || A_.kind[n] == CA_ID;
+}
+
+/* op on the value in ra of type ta and the value in rb of type tb, to R(d);
+ * R(d + 1) and R(d + 2) are free. The result's type. ra and rb are read
+ * only. */
+static uint32_t
+binary(int64_t op, uint32_t ta, uint32_t tb, int d, uint32_t ra, uint32_t rb)
+{
+	uint32_t a = ra, b = rb, o = R(d), s = R(d + 2), tu;
 	int pw = wcode(L.tg->size_ptr), w, sg;
 
 	if ((op == '+' || op == '-') && isptr(ta) && !isptr(tb)) {
 		uint32_t size = objsize(CT.base[ct_unqual(ta)], "pointer arithmetic");
 
-		conv(b, tb, ptrint(), s);
+		b = cv(b, R(d + 1), tb, ptrint(), s);
 		if (size != 1) {
 			konst(s, size);
-			word(O_MUL, pw, b, b, s);
+			word(O_MUL, pw, R(d + 1), b, s);
+			b = R(d + 1);
 		}
-		word(op == '+' ? O_ADD : O_SUB, pw, a, a, b);
+		word(op == '+' ? O_ADD : O_SUB, pw, o, a, b);
 		return CT.kind[ct_unqual(ta)] == CT_PTR ? ta : ct_ptr(CT.base[ct_unqual(ta)]);
 	}
 	if (op == '+' && isptr(tb) && !isptr(ta)) {
 		uint32_t size = objsize(CT.base[ct_unqual(tb)], "pointer arithmetic");
 
-		conv(a, ta, ptrint(), s);
+		a = cv(a, o, ta, ptrint(), s);
 		if (size != 1) {
 			konst(s, size);
-			word(O_MUL, pw, a, a, s);
+			word(O_MUL, pw, o, a, s);
+			a = o;
 		}
-		word(O_ADD, pw, a, a, b);
+		word(O_ADD, pw, o, a, b);
 		return CT.kind[ct_unqual(tb)] == CT_PTR ? tb : ct_ptr(CT.base[ct_unqual(tb)]);
 	}
 	if (op == '-' && isptr(ta) && isptr(tb)) {
 		uint32_t size = objsize(CT.base[ct_unqual(ta)], "pointer arithmetic");
 
-		word(O_SUB, pw, a, a, b);
+		word(O_SUB, pw, o, a, b);
 		if (size != 1) {
 			konst(s, size);
-			word(O_DIVS, pw, a, a, s);
+			word(O_DIVS, pw, o, o, s);
 		}
 		return ct_basic(L.tg->size_ptr == L.tg->size_int ? CT_INT :
 		    L.tg->size_ptr == L.tg->size_long ? CT_LONG : CT_LLONG);
@@ -643,46 +931,46 @@ binary(int64_t op, uint32_t ta, uint32_t tb, int d)
 	switch (op) {
 	case CO_SHL: case CO_SHR:
 		tu = ct_promote(ta);
-		conv(a, ta, tu, s);
+		a = cv(a, o, ta, tu, s);
 		w = need(tu, &sg, "a shift");
-		word(op == CO_SHL ? O_SHL : sg ? O_SHRS : O_SHRU, w, a, a, b);
+		word(op == CO_SHL ? O_SHL : sg ? O_SHRS : O_SHRU, w, o, a, b);
 		return tu;
 	case '<': case '>': case CO_LE: case CO_GE: case CO_EQ: case CO_NE:
 		if (isptr(ta) || isptr(tb)) {
 			tu = ptrint();
 			if (!isptr(ta))
-				conv(a, ta, tu, s);
+				a = cv(a, o, ta, tu, s);
 			if (!isptr(tb))
-				conv(b, tb, tu, s);
+				b = cv(b, R(d + 1), tb, tu, s);
 		} else {
 			tu = ct_usual(ta, tb);
-			conv(a, ta, tu, s);
-			conv(b, tb, tu, s);
+			a = cv(a, o, ta, tu, s);
+			b = cv(b, R(d + 1), tb, tu, s);
 		}
 		w = need(tu, &sg, "a comparison");
 		switch (op) {
-		case '<': word(sg ? O_LTS : O_LTU, w, a, a, b); break;
-		case '>': word(sg ? O_LTS : O_LTU, w, a, b, a); break;
-		case CO_LE: word(sg ? O_LES : O_LEU, w, a, a, b); break;
-		case CO_GE: word(sg ? O_LES : O_LEU, w, a, b, a); break;
-		case CO_EQ: word(O_EQ, w, a, a, b); break;
-		default: word(O_NE, w, a, a, b); break;
+		case '<': word(sg ? O_LTS : O_LTU, w, o, a, b); break;
+		case '>': word(sg ? O_LTS : O_LTU, w, o, b, a); break;
+		case CO_LE: word(sg ? O_LES : O_LEU, w, o, a, b); break;
+		case CO_GE: word(sg ? O_LES : O_LEU, w, o, b, a); break;
+		case CO_EQ: word(O_EQ, w, o, a, b); break;
+		default: word(O_NE, w, o, a, b); break;
 		}
 		return ct_basic(CT_INT);
 	}
 	tu = ct_usual(ta, tb);
-	conv(a, ta, tu, s);
-	conv(b, tb, tu, s);
+	a = cv(a, o, ta, tu, s);
+	b = cv(b, R(d + 1), tb, tu, s);
 	w = need(tu, &sg, "arithmetic");
 	switch (op) {
-	case '+': word(O_ADD, w, a, a, b); break;
-	case '-': word(O_SUB, w, a, a, b); break;
-	case '*': word(O_MUL, w, a, a, b); break;
-	case '/': word(sg ? O_DIVS : O_DIVU, w, a, a, b); break;
-	case '%': word(sg ? O_REMS : O_REMU, w, a, a, b); break;
-	case '&': word(O_AND, w, a, a, b); break;
-	case '|': word(O_OR, w, a, a, b); break;
-	case '^': word(O_XOR, w, a, a, b); break;
+	case '+': word(O_ADD, w, o, a, b); break;
+	case '-': word(O_SUB, w, o, a, b); break;
+	case '*': word(O_MUL, w, o, a, b); break;
+	case '/': word(sg ? O_DIVS : O_DIVU, w, o, a, b); break;
+	case '%': word(sg ? O_REMS : O_REMU, w, o, a, b); break;
+	case '&': word(O_AND, w, o, a, b); break;
+	case '|': word(O_OR, w, o, a, b); break;
+	case '^': word(O_XOR, w, o, a, b); break;
 	default: refuse("the operator %lld", (long long)op);
 	}
 	return tu;
@@ -728,6 +1016,7 @@ call(uint32_t n, int d)
 		mem(O_ST, 3, R(j), R_SP, 8 + 8 * j);
 	if ((uint32_t)d > L.fsave)
 		L.fsave = (uint32_t)d;
+	keep(n, O_ST);
 	for (i = 0; i < na; i++)
 		move(i, R(d + (int)i));
 	if (direct)
@@ -735,6 +1024,7 @@ call(uint32_t n, int d)
 	else
 		word(O_CALLR, 0, 0, R(d + (int)na), 0);
 	move(R(d), 0);
+	keep(n, O_LD);
 	for (j = 0; j < d; j++)
 		mem(O_LD, 3, R(j), R_SP, 8 + 8 * j);
 }
@@ -758,6 +1048,10 @@ gen(uint32_t n, int d)
 			w = need(t, NULL, "a constant");
 			konst(R(d), w == 3 ? (uint64_t)S_.val[A_.iv[n]] :
 			    (uint64_t)S_.val[A_.iv[n]] & ((1ull << (8 << w)) - 1));
+			return;
+		}
+		if (L.symreg[A_.iv[n]]) {
+			move(R(d), L.symreg[A_.iv[n]]);
 			return;
 		}
 		if ((S_.kind[A_.iv[n]] == CS_LOCAL || S_.kind[A_.iv[n]] == CS_PARAM) &&
@@ -808,12 +1102,22 @@ gen(uint32_t n, int d)
 		imm32(O_LI, R(d + 1), 0);
 		word(O_EQ, w, R(d), R(d), R(d + 1));
 		return;
-	case CA_BIN:
-		gen(a, d);
-		gen(b, d + 1);
-		tr = binary(A_.iv[n], A_.ty[a], A_.ty[b], d);
+	case CA_BIN: {
+		uint32_t ra, rb;
+
+		/* the left operand's register is read after the right one
+		 * is worked out: only where that changes nothing */
+		if (simple(b)) {
+			ra = val(a, d);
+		} else {
+			gen(a, d);
+			ra = R(d);
+		}
+		rb = val(b, d + 1);
+		tr = binary(A_.iv[n], A_.ty[a], A_.ty[b], d, ra, rb);
 		conv(R(d), tr, t, R(d + 1));
 		return;
+	}
 	case CA_LAND: case CA_LOR:
 		l1 = newlab();
 		l2 = newlab();
@@ -849,6 +1153,26 @@ gen(uint32_t n, int d)
 		return;
 	case CA_ASSIGN:
 		w = need(A_.ty[a], NULL, "an assignment to an object");
+		if (A_.kind[a] == CA_ID && L.symreg[A_.iv[a]]) {
+			uint32_t r = L.symreg[A_.iv[a]];
+
+			if (A_.iv[n] == '=' || A_.iv[n] == 0) {
+				gen(b, d);
+				conv(R(d), A_.ty[b], A_.ty[a], R(d + 1));
+			} else {
+				uint32_t ra = r, rb;
+
+				if (!simple(b)) {
+					move(R(d), r);
+					ra = R(d);
+				}
+				rb = val(b, d + 1);
+				tr = binary(A_.iv[n], A_.ty[a], A_.ty[b], d, ra, rb);
+				conv(R(d), tr, A_.ty[a], R(d + 1));
+			}
+			move(r, R(d));
+			return;
+		}
 		addr(a, d);
 		if (A_.iv[n] == '=' || A_.iv[n] == 0) {
 			gen(b, d + 1);
@@ -856,7 +1180,7 @@ gen(uint32_t n, int d)
 		} else {
 			mem(O_LD, w, R(d + 1), R(d), 0);
 			gen(b, d + 2);
-			tr = binary(A_.iv[n], A_.ty[a], A_.ty[b], d + 1);
+			tr = binary(A_.iv[n], A_.ty[a], A_.ty[b], d + 1, R(d + 1), R(d + 2));
 			conv(R(d + 1), tr, A_.ty[a], R(d + 2));
 		}
 		mem(O_ST, w, R(d + 1), R(d), 0);
@@ -866,6 +1190,17 @@ gen(uint32_t n, int d)
 		w = need(A_.ty[a], &sg, "an increment of an object");
 		if (isbool(A_.ty[a]))
 			refuse("an increment of a bool");
+		if (A_.kind[a] == CA_ID && L.symreg[A_.iv[a]]) {
+			uint32_t r = L.symreg[A_.iv[a]];
+
+			move(R(d + 1), r);
+			konst(R(d + 2), isptr(A_.ty[a]) ?
+			    objsize(CT.base[ct_unqual(A_.ty[a])], "pointer arithmetic") : 1);
+			word(k == CA_PREINC || k == CA_POSTINC ? O_ADD : O_SUB, w, r,
+			    R(d + 1), R(d + 2));
+			move(R(d), k == CA_PREINC || k == CA_PREDEC ? r : R(d + 1));
+			return;
+		}
 		addr(a, d);
 		mem(O_LD, w, R(d + 1), R(d), 0);
 		konst(R(d + 2), isptr(A_.ty[a]) ?
@@ -952,6 +1287,12 @@ decl(uint32_t n)
 	L.symoff[s] = frame_alloc(objsize(t, "an object"), CT.align[ct_unqual(t)]);
 	if (init == 0)
 		return;
+	if (L.symreg[s]) {
+		gen(init, 0);
+		conv(R(0), A_.ty[init], t, R(1));
+		move(L.symreg[s], R(0));
+		return;
+	}
 	if (A_.kind[init] == CA_INIT || A_.kind[init] == CA_STR) {
 		/* the members with no initialiser are zero */
 		uint32_t size = CT.size[ct_unqual(t)], at = 0;
@@ -1009,11 +1350,12 @@ cases(uint32_t n, int d, uint32_t *deflab)
 	}
 }
 
-static void
+/* the register with a condition's value */
+static uint32_t
 test(uint32_t n)
 {
 	need(A_.ty[n], NULL, "a test");
-	gen(n, 0);
+	return val(n, 0);
 }
 
 static void
@@ -1046,8 +1388,7 @@ stmt(uint32_t n)
 	case CA_IF:
 		l1 = newlab();
 		l2 = newlab();
-		test(a);
-		branch(O_BZ, R(0), l1);
+		branch(O_BZ, test(a), l1);
 		stmt(b);
 		if (A_.c[n])
 			branch(O_BR, 0, l2);
@@ -1082,8 +1423,7 @@ stmt(uint32_t n)
 			gen(A_.c[n], 0);
 		setlab(l4);
 		if (cond) {
-			test(cond);
-			branch(O_BNZ, R(0), l1);
+			branch(O_BNZ, test(cond), l1);
 		} else {
 			branch(O_BR, 0, l1);
 		}
@@ -1094,11 +1434,10 @@ stmt(uint32_t n)
 		if (a) {
 			uint32_t rt = CT.base[L.fty];
 
-			gen(a, 0);
-			if (CT.kind[ct_unqual(rt)] != CT_VOID) {
-				conv(R(0), A_.ty[a], rt, R(1));
-				move(0, R(0));
-			}
+			if (CT.kind[ct_unqual(rt)] != CT_VOID)
+				move(0, cv(val(a, 0), R(0), A_.ty[a], rt, R(1)));
+			else
+				gen(a, 0);
 		}
 		branch(O_BR, 0, L.retlab);
 		return;
@@ -1176,7 +1515,10 @@ function(uint32_t fn)
 		int w = need(pt, NULL, "a parameter");
 
 		L.symoff[ps] = frame_alloc(1u << w, 1u << w);
-		mem(O_ST, w, i, R_SP, local_off(ps));
+		if (L.symreg[ps])
+			move(L.symreg[ps], i);
+		else
+			mem(O_ST, w, i, R_SP, local_off(ps));
 	}
 	stmt(A_.a[fn]);
 	setlab(L.retlab);
@@ -1206,6 +1548,8 @@ top(uint32_t n, int what)
 			L.fnlab[A_.iv[n]] = newlab();
 		else if (what == 1)
 			function(n);
+		else if (what == 3)
+			analyse(n);
 		return;
 	case CA_DECL: case CA_GDECL:
 		if (what == 2 && S_.kind[A_.iv[n]] == CS_GLOBAL &&
@@ -1222,7 +1566,7 @@ top(uint32_t n, int what)
  * are the code, then the data as little-endian 64-bit words. */
 int
 cc_lower(struct cf_unit *u, const struct cc_target *tg, uint64_t base,
-    struct cc_image *img, struct sbuf *listing)
+    struct cc_image *img, struct sbuf *listing, int objects_in_registers)
 {
 	uint32_t i, k, nfn = 0;
 
@@ -1249,8 +1593,21 @@ cc_lower(struct cf_unit *u, const struct cc_target *tg, uint64_t base,
 			nfn++;
 	L.locs = xcalloc(nfn + 1, sizeof *L.locs);
 	L.saves = xcalloc(nfn + 1, sizeof *L.saves);
+	L.symreg = xcalloc(S_.n + 1, sizeof *L.symreg);
+	L.sdecl = xcalloc(S_.n + 1, sizeof *L.sdecl);
+	L.shi = xcalloc(S_.n + 1, sizeof *L.shi);
+	L.sweight = xcalloc(S_.n + 1, sizeof *L.sweight);
+	L.npos = xcalloc(A_.n + 1, sizeof *L.npos);
+	L.fregs = xcalloc(nfn + 2, sizeof *L.fregs);
 	if (setjmp(L.jb))
 		return 0;
+	if (objects_in_registers)
+		for (k = 0; k < A_.d[0]; k++) {
+			uint32_t n = A_.lst[u->top + k];
+
+			if (!(u->tk.fl[A_.t0[n]] & CTF_BUILTIN))
+				top(n, 3);
+		}
 	for (L.pass = 1; L.pass <= 2; L.pass++) {
 		L.nw = 0;
 		L.nlab = 0;
