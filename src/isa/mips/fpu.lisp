@@ -18,7 +18,13 @@
 ;;;; Which flags an instruction updates follows the instruction set manual
 ;;;; as PCSX2 reads it (FPU.cpp, clearFPUFlags): the arithmetic O and U,
 ;;;; div.s also D and I, sqrt.s D and I, abs/neg/max/min clear O and U.
-;;;; FCR0 (implementation and revision) reads #x2E00, as PCSX2's CFC1.
+;;;; The control registers as a console reads them [PS2AUTOTESTS] (ee_fpu/fcr,
+;;;; ee_fpu/transfer): CFC1 of the registers 0 to 15 gives FCR0, #x2E30
+;;;; (implementation and revision), and of 16 to 31 FCR31; FCR31's bits 24
+;;;; and 0 read as 1, and CTC1 writes only C, the flags and the sticky flags
+;;;; (+FCR31-WRITABLE+); CTC1 to FCR0 changes nothing. CTC1 to the
+;;;; registers 1 to 30 is not in the suite: nothing is written, as PCSX2's
+;;;; CTC1.
 ;;;; The FPU raises no exceptions; Coprocessor Unusable (Status.CU1 clear)
 ;;;; is not checked, as in PCSX2's interpreter.
 ;;;;
@@ -40,6 +46,10 @@
 
 
 (defconstant +fcr-c+ #x800000)
+(defconstant +fcr0+ #x2E30 "FCR0: implementation #x2E, revision 3.0")
+(defconstant +fcr31-ones+ #x01000001 "FCR31's bits that read as 1")
+;; C, I D O U, SI SD SO SU
+(defconstant +fcr31-writable+ #x0083C078)
 
 ;; FCR31's bits for flags F (EF-...): the current ones and the sticky ones
 (defmacro ef-cur (f)
@@ -77,9 +87,9 @@
 (defmips mtc1 (:only :r5900) (:asm "mtc1" rt fs) (:doc "Move Word to Floating Point")
   (set-reg fpr fs (wrap 32 (reg gpr rt))))
 (defmips cfc1 (:only :r5900) (:asm "cfc1" rt rd) (:doc "Move Control Word from Floating Point")
-  (set-reg gpr rt (reg32 (case rd (31 (reg fcr31)) (0 #x2E00) (t 0)))))
+  (set-reg gpr rt (reg32 (if (< rd 16) +fcr0+ (logior (reg fcr31) +fcr31-ones+)))))
 (defmips ctc1 (:only :r5900) (:asm "ctc1" rt rd) (:doc "Move Control Word to Floating Point")
-  (when (= rd 31) (set-reg fcr31 (wrap 32 (reg gpr rt)))))
+  (when (= rd 31) (set-reg fcr31 (logand (wrap 32 (reg gpr rt)) +fcr31-writable+))))
 
 (defmips lwc1 (:only :r5900) (:asm "lwc1" ft (simm imm) rs) (:doc "Load Word to Floating Point")
   (let ((a (vaddr rs imm)))

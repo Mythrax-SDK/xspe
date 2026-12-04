@@ -69,8 +69,16 @@ bc1tl nullified                          00001008
 bc1f taken                               00001010
 mtc1                                     80000000
 mfc1 sign-extends                        FFFFFFFF80000000
-cfc1 FCR0                                00002E00
-ctc1 FCR31                               00800000
+cfc1 FCR0                                00002E30
+cfc1 $15 is FCR0                         00002E30
+cfc1 FCR31: bits 24 and 0 read 1         01000001
+cfc1 $16 is FCR31                        01000001
+ctc1 FCR0 writes nothing                 00002E30
+  nor FCR31                              01000001
+ctc1 FCR31: the writable bits            0183C079
+cfc1 $30 is FCR31                        0183C079
+ctc1 FCR31: bits 31 to 25 are not kept   01000001
+ctc1 FCR31: C                            00800000
 mov.s                                    80000000
 swc1: byte at #x2007                     00000080
 lwc1                                     80000000

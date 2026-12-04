@@ -1169,7 +1169,10 @@ code is never translated or copied. Cite the file and the commit.
   commit `97469ffbed8631277b94e28d01dabd702aa97ef3` (2019-11-16), ISC. Test
   programs for the PS2 and the output a console printed for each (their
   `.expected` files), read for what the console gives (src/isa/mips/ee.lisp's
-  SA).
+  SA; fpu.lisp's control registers, adder, divider and multiply-add, each
+  line cited where used, its cpu/ee_fpu outputs read as Amberlith's port
+  carries them: https://github.com/scarletnx/amberlith, commit
+  `9b92b3d9e6a59fac954a3d1198ba6efe454c805a`, `ps2/autotests/expected/cpu`).
 - **[PS3AUTO]** RPCS3's PS3 autotests, https://github.com/RPCS3/ps3autotests,
   commit `b5cff063354cbfaa8027621f39561e4a2a1543dc` (2022-01-16). Expected
   outputs from real hardware (tests/sys/ps3/auto).
