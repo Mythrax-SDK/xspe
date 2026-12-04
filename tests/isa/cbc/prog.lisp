@@ -1,6 +1,6 @@
 ;; The C bitcode as a guest: a program assembled at compile time, run by the
-;; interpreter (cc-run). The same file is evaluated (cc_prog: ctil --eval,
-;; with run.lisp calling main) and lowered to C (lower_cc): both must print
+;; interpreter (cbc-run). The same file is evaluated (cbc_prog: ctil --eval,
+;; with run.lisp calling main) and lowered to C (lower_cbc): both must print
 ;; the same. It is what tools/cc would make of
 ;;
 ;;   static uint32_t sum(const uint8_t *p, unsigned long n)
@@ -8,13 +8,13 @@
 ;;   ... r20 = sum(table, 4); r21 = (int8_t)table[3] / 3;
 ;;
 ;; with arguments in r0 and r1 and the result in r0.
-(in-package :isa.cc)
+(in-package :isa.cbc)
 
 (defconstant +org+ #x10000)
 (defconstant +table+ #x20000)
 
 (defparameter *prog*
-  (coerce (cc-assemble
+  (coerce (cbc-assemble
            '((li 255 #x30000)                           ; the stack
              (li 0 #x20000) (li 1 4) (call sum)
              (zext32 20 0)
@@ -35,31 +35,31 @@
           'vector))
 (declaim (type (simple-array (unsigned-byte 64) (27)) *prog*))
 
-(defvar *cpu* (make-cc))
-(declaim (type cc *cpu*))
+(defvar *cpu* (make-cbc))
+(declaim (type cbc *cpu*))
 
 (defun show (r)
   (declare (type (unsigned-byte 8) r))
   (host-write-string "r")
   (host-write-dec r)
   (host-write-string " ")
-  (host-write-hex (aref (cc-r *cpu*) r) 16)
+  (host-write-hex (aref (cbc-r *cpu*) r) 16)
   (host-newline))
 
 (define-entry main "main" ()
   (let ((cpu *cpu*))
     (dotimes (i (length *prog*))
-      (cc-store 64 (+ +org+ (* 8 i)) (aref *prog* i)))
+      (cbc-store 64 (+ +org+ (* 8 i)) (aref *prog* i)))
     ;; the table: 10, 20, 30 and 250, which is -6 as a signed char
-    (cc-store 32 +table+ #xFA1E140A)
-    (setf (cc-pc cpu) +org+)
-    (let ((n (cc-run cpu 1000)))
+    (cbc-store 32 +table+ #xFA1E140A)
+    (setf (cbc-pc cpu) +org+)
+    (let ((n (cbc-run cpu 1000)))
       (host-write-string "ran ")
       (host-write-dec n)
       (host-write-string " exc ")
-      (host-write-dec (cc-exc cpu))
+      (host-write-dec (cbc-exc cpu))
       (host-write-string " pc ")
-      (host-write-hex (cc-pc cpu) 8)
+      (host-write-hex (cbc-pc cpu) 8)
       (host-newline))
     (show 20)                           ; 310
     (show 21)                           ; -6 / 3 = -2 at 32 bits
