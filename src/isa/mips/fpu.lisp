@@ -18,7 +18,10 @@
 ;;;;   bit 6 SI, 5 SD, 4 SO, 3 SU: the same, sticky (only CTC1 clears them)
 ;;;; Which flags an instruction updates follows the instruction set manual
 ;;;; as PCSX2 reads it (FPU.cpp, clearFPUFlags): the arithmetic O and U,
-;;;; div.s also D and I, sqrt.s D and I, abs/neg/max/min clear O and U.
+;;;; div.s and sqrt.s D and I, abs/neg/max/min clear O and U. A quotient
+;;;; of div.s out of the range is +-MAX or a zero and leaves O and U as
+;;;; they were (2^-126 / 3 = 0 with no flag on a console [PS2AUTOTESTS],
+;;;; ee_fpu/fcr "Underflow"; PCSX2's DIV_S passes no flag either).
 ;;;; The control registers as a console reads them [PS2AUTOTESTS] (ee_fpu/fcr,
 ;;;; ee_fpu/transfer): CFC1 of the registers 0 to 15 gives FCR0, #x2E30
 ;;;; (implementation and revision), and of 16 to 31 FCR31; FCR31's bits 24
@@ -108,6 +111,45 @@
   (declare (type (unsigned-byte 32) a b))
   (ee-fsub (fpu-align a b) (fpu-align b a)))
 
+;;; ---- the divider --------------------------------------------------------------------
+;;; On a console [PS2AUTOTESTS] (ee_fpu/muldiv, ee_fpu/sqrt) DIV.S and SQRT.S do
+;;; not truncate: 1 / #x3FFFFFFF = #x3F000001, sqrt(#x3FFFFFFF) =
+;;; #x3FB504F3, sqrt(MAX) = #x5FB504F3, sqrt(#x5EADBEEF) = #x4F152108, each
+;;; one unit of the last place above the truncated value and the nearest
+;;; single to the exact one. Every quotient (36 lines) and root (21) of the
+;;; suite is the exact value rounded to nearest, which is the rule here;
+;;; the divider's own algorithm is not documented *(unverified beyond those
+;;; lines)*. The square root of a zero is +0, of -0 too. RSQRT.S with ft a
+;;; zero gives +-MAX by the sign of fs (+0, -0: #x7FFFFFFF; -0, +0:
+;;; #xFFFFFFFF), where PCSX2's RSQRT_S takes the sign of ft. RSQRT.S's
+;;; other results are eefloat.lisp's (fs / sqrt(ft) truncated once): 2 of
+;;; the suite's 39 lines are one unit above it (1 / sqrt(25) = #x3E4CCCCD,
+;;; 1 / sqrt(#x7F800001) = #x1F800000), and no rule of one or two
+;;; roundings gives all 39 (README.md, "Approximate or left out").
+
+(defun fpu-fdiv (a b)
+  "A / B rounded to nearest; a zero operand as EE-FDIV"
+  (declare (type (unsigned-byte 32) a b))
+  (if (or (ef-zero-p a) (ef-zero-p b))
+      (ee-fdiv a b)
+      (ee-pack-near (fdiv :f64 :rtz (ee-f64 a) (ee-f64 b)))))
+
+(defun fpu-fsqrt (b)
+  "the square root of B rounded to nearest; of the magnitude with EF-I
+   when B is negative; +0 for a zero of either sign"
+  (declare (type (unsigned-byte 32) b))
+  (if (ef-zero-p b)
+      0
+      (logior (ee-pack-near (fsqrt :f64 :rtz (fabs :f64 (ee-f64 b))))
+              (if (= (ef-sign b) 1) (ash +ef-i+ 32) 0))))
+
+(defun fpu-frsqrt (a b)
+  "A / sqrt(B) as EE-FRSQRT; B a zero: +-MAX by A's sign, with EF-D"
+  (declare (type (unsigned-byte 32) a b))
+  (if (ef-zero-p b)
+      (logior (ash (ef-sign a) 31) +ee-max+ (ash +ef-d+ 32))
+      (ee-frsqrt a b)))
+
 ;; ACC +- fs * ft: the product truncated first, its flags kept; the sum by
 ;; the adder (#x7F800001 - 1 * 1 = #x7F800001 [PS2AUTOTESTS], ee_fpu/muldiv)
 (defmacro fpu-madd (acc a b sub)
@@ -149,11 +191,11 @@
 (defmips mul.s (:only :r5900) (:asm "mul.s" fd fs ft) (:doc "Floating Point Multiply")
   (fpu-set (reg fpr fd) (ee-fmul (reg fpr fs) (reg fpr ft)) +ef-ou+))
 (defmips div.s (:only :r5900) (:asm "div.s" fd fs ft) (:doc "Floating Point Divide")
-  (fpu-set (reg fpr fd) (ee-fdiv (reg fpr fs) (reg fpr ft)) (logior +ef-ou+ +ef-di+)))
+  (fpu-set (reg fpr fd) (fpu-fdiv (reg fpr fs) (reg fpr ft)) +ef-di+))
 (defmips sqrt.s (:only :r5900) (:asm "sqrt.s" fd ft) (:doc "Floating Point Square Root")
-  (fpu-set (reg fpr fd) (ee-fsqrt (reg fpr ft)) +ef-di+))
+  (fpu-set (reg fpr fd) (fpu-fsqrt (reg fpr ft)) +ef-di+))
 (defmips rsqrt.s (:only :r5900) (:asm "rsqrt.s" fd fs ft) (:doc "Floating Point Reciprocal Square Root")
-  (fpu-set (reg fpr fd) (ee-frsqrt (reg fpr fs) (reg fpr ft)) (logior +ef-ou+ +ef-di+)))
+  (fpu-set (reg fpr fd) (fpu-frsqrt (reg fpr fs) (reg fpr ft)) (logior +ef-ou+ +ef-di+)))
 
 ;; ABS.S, NEG.S: the sign bit only; O and U cleared
 (defmips abs.s (:only :r5900) (:asm "abs.s" fd fs) (:doc "Floating Point Absolute Value")

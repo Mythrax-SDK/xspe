@@ -7,7 +7,9 @@
 ;;;;  - no infinities or NaNs: exponent 255 is an ordinary exponent, so the
 ;;;;    largest magnitude is #x7FFFFFFF (about 6.8e38), MAX below;
 ;;;;  - no denormals: an operand with exponent 0 is a zero (of its sign);
-;;;;  - every result is rounded toward zero (truncated);
+;;;;  - every result is rounded toward zero (truncated), but the FPU's
+;;;;    quotient and square root, which a console rounds to nearest
+;;;;    (EE-PACK-NEAR; fpu.lisp says where);
 ;;;;  - a result too large is +-MAX and sets the overflow flag (O); one
 ;;;;    below the smallest normal (2^-126) is a zero of its sign and sets
 ;;;;    the underflow flag (U);
@@ -90,6 +92,16 @@
           ((> e 255) (logior (ash s 31) +ee-max+ (ash +ef-o+ 32)))
           ((< e 1) (logior (ash s 31) (ash +ef-u+ 32)))
           (t (logior (ash s 31) (ash e 23) (bit-field r 29 23))))))
+
+(defun ee-pack-near (r)
+  "the double R (not a zero) as an EE single rounded to nearest: half a
+   unit of the single's last place (bit 28 of the double) added to the
+   magnitude, then truncated by EE-PACK. For a quotient or a square root
+   of EE singles truncated to 53 bits: its bit 28 is the exact one, and
+   no such value lies halfway between two singles (a 25-bit odd
+   significand times a divisor, or squared, has more than 24 bits)"
+  (declare (type (unsigned-byte 64) r))
+  (ee-pack (wrap 64 (+ r (ash 1 28)))))
 
 (defun ee-fadd (a b)
   "A + B"
