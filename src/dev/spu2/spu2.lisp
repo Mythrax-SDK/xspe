@@ -78,26 +78,26 @@
 (defconstant +r-statx+ #x1A2)
 (defconstant +r-irqinfo+ #x3E1)          ; 7C2h, common
 
-(defmacro reg (s i) `(aref (spu2-regs ,s) ,i))
+(defmacro spu2-reg (s i) `(aref (spu2-regs ,s) ,i))
 
 (defun spu2-statx (s core)
   (declare (type spu2 s) (type (unsigned-byte 32) core))
-  (reg s (+ (* core #x200) +r-statx+)))
+  (spu2-reg s (+ (* core #x200) +r-statx+)))
 
 (defun set-statx (s core v)
   (declare (type spu2 s) (type (unsigned-byte 32) core v))
-  (setf (reg s (+ (* core #x200) +r-statx+)) (logand v #xFFFF))
+  (setf (spu2-reg s (+ (* core #x200) +r-statx+)) (logand v #xFFFF))
   nil)
 
 (defun dma-mode (s core)
   "the core's transfer mode, ATTR bits 4-5"
   (declare (type spu2 s) (type (unsigned-byte 32) core))
-  (ldb (byte 2 4) (reg s (+ (* core #x200) +r-attr+))))
+  (ldb (byte 2 4) (spu2-reg s (+ (* core #x200) +r-attr+))))
 
 (defun spu2-reset (s)
   "the SPU2 at the IOP's reset: registers 0 but STATX's DMA ready, no transfer, no AutoDMA"
   (declare (type spu2 s))
-  (dotimes (i #x400) (setf (reg s i) 0))
+  (dotimes (i #x400) (setf (spu2-reg s i) 0))
   (dotimes (c 2)
     (set-statx s c #x80)
     (setf (aref (spu2-tsa s) c) 0 (aref (spu2-filled s) c) 0 (aref (spu2-play s) c) 0 (aref (spu2-left s) c) 0
@@ -108,15 +108,15 @@
 (defun irqa (s core)
   (declare (type spu2 s) (type (unsigned-byte 32) core))
   (let ((b (* core #x200)))
-    (logand (logior (ash (reg s (+ b +r-irqa-hi+)) 16) (reg s (+ b +r-irqa-lo+))) #xFFFFF)))
+    (logand (logior (ash (spu2-reg s (+ b +r-irqa-hi+)) 16) (spu2-reg s (+ b +r-irqa-lo+))) #xFFFFF)))
 
 (defun touch (s a)
   "a transfer reached halfword A: the interrupt of a core whose IRQA it is, enabled and not already flagged"
   (declare (type spu2 s) (type (unsigned-byte 32) a))
   (dotimes (c 2)
-    (when (and (logbitp 6 (reg s (+ (* c #x200) +r-attr+))) (= (irqa s c) a)
-               (not (logbitp (+ c 2) (reg s +r-irqinfo+))))
-      (setf (reg s +r-irqinfo+) (logior (reg s +r-irqinfo+) (ash 4 c))
+    (when (and (logbitp 6 (spu2-reg s (+ (* c #x200) +r-attr+))) (= (irqa s c) a)
+               (not (logbitp (+ c 2) (spu2-reg s +r-irqinfo+))))
+      (setf (spu2-reg s +r-irqinfo+) (logior (spu2-reg s +r-irqinfo+) (ash 4 c))
             (spu2-irq s) (logior (spu2-irq s) (ash 1 c)))))
   nil)
 
@@ -136,23 +136,23 @@
     (declare (type (unsigned-byte 32) i core o))
     (cond ((and (< i #x3B0) (= o +r-tsa-hi+)) (ash (aref (spu2-tsa s) core) -16))
           ((and (< i #x3B0) (= o +r-tsa-lo+)) (logand (aref (spu2-tsa s) core) #xFFFF))
-          (t (reg s i)))))
+          (t (spu2-reg s i)))))
 
 (defun attr-write (s core v)
   (declare (type spu2 s) (type (unsigned-byte 32) core v))
-  (let* ((a (+ (* core #x200) +r-attr+)) (old (ldb (byte 2 4) (reg s a))) (new (ldb (byte 2 4) v))
+  (let* ((a (+ (* core #x200) +r-attr+)) (old (ldb (byte 2 4) (spu2-reg s a))) (new (ldb (byte 2 4) v))
          (st (spu2-statx s core)))
     (declare (type (unsigned-byte 32) a old new st))
-    (setf (reg s a) (logand v #xFFFF))
+    (setf (spu2-reg s a) (logand v #xFFFF))
     (unless (logbitp 6 v)
-      (setf (reg s +r-irqinfo+) (logand (reg s +r-irqinfo+) (lognot (ash 4 core)) #xFFFF)))
+      (setf (spu2-reg s +r-irqinfo+) (logand (spu2-reg s +r-irqinfo+) (lognot (ash 4 core)) #xFFFF)))
     (cond ((and (= new 0) (not (logbitp 10 st))) (set-statx s core (logand st (lognot #x80))))
           ((and (= old 0) (/= new 0)) (set-statx s core (logior st #x80)))))
   nil)
 
 (defun adma-on-p (s core)
   (declare (type spu2 s) (type (unsigned-byte 32) core))
-  (logbitp core (reg s (+ (* core #x200) +r-admas+))))
+  (logbitp core (spu2-reg s (+ (* core #x200) +r-admas+))))
 
 (defun dma-end (s core)
   "a DMA of the core ended: STATX.10 clear, STATX.7 set when ATTR asks for DMA"
@@ -176,7 +176,7 @@
   (let* ((i (ash (logand off #x7FE) -1)) (core (if (and (>= i #x200) (< i #x3B0)) 1 0)) (o (- i (* core #x200)))
          (h (logand v #xFFFF)))
     (declare (type (unsigned-byte 32) i core o h))
-    (cond ((>= i #x3B0) (setf (reg s i) h))
+    (cond ((>= i #x3B0) (setf (spu2-reg s i) h))
           ((= o +r-attr+) (attr-write s core h))
           ((= o +r-tsa-hi+)
            (setf (aref (spu2-tsa s) core) (logior (ash (logand h #xF) 16) (logand (aref (spu2-tsa s) core) #xFFFF))))
@@ -184,11 +184,11 @@
            (setf (aref (spu2-tsa s) core) (logior (logand (aref (spu2-tsa s) core) #xF0000) h)))
           ((= o +r-std+) (put s core h))
           ((= o +r-admas+)
-           (setf (reg s i) h)
+           (setf (spu2-reg s i) h)
            (unless (logbitp core h) (adma-stop s core)))
-          ((or (= o +r-endx-hi+) (= o +r-endx-lo+)) (setf (reg s i) 0))   ; written: the flags clear
+          ((or (= o +r-endx-hi+) (= o +r-endx-lo+)) (setf (spu2-reg s i) 0))   ; written: the flags clear
           ((= o +r-statx+))                                               ; read-only here
-          (t (setf (reg s i) h))))
+          (t (setf (spu2-reg s i) h))))
   nil)
 
 (defun adma-fill (s core)
