@@ -102,7 +102,13 @@ mtc0 PRId is read-only               2E20
 mfc0 sign-extends                    FFFFFFFFF0C78C1F
 mtc0 Compare clears IP7              0
 mtpc/mfpc PCR1                       FFFFFFFF9ABCDEF0
-mtps = PCCR = cop0 25                1
+mtps #x7FFFFFFF: PCCR's writable bits FFBFE
+mtps = PCCR = cop0 25                FFBFE
+mfps with specifier 31 reads PCCR    8020
+mtps with specifier 15 writes nothing 8020
+mtc0 PCCR: the same bits             FFBFE
+mtps #xFFFFFFFF: CTE kept, sign-extended FFFFFFFF800FFBFE
+mtpc 30 is PCR0                      FFFFFFFFFFFFFFFF
 mtdab/mfdab                          3
 ei in supervisor mode: nothing       10
 ei with EDI                          30010

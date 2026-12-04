@@ -45,6 +45,12 @@
 (defconstant +cause-bd+ #x80000000)     ; the exception is in a delay slot
 (defconstant +cause-bd2+ #x40000000)    ; the same, for a level 2 exception
 (defconstant +cause-ip7+ #x8000)        ; the Count/Compare interrupt
+;; PCCR's bits a program can write: for each counter EXL, K, S, U (bits 1-4
+;; and 11-14) and its event (5-9 and 15-19): #x7FFFFFFF written reads
+;; #x000FFBFE on a console [PS2AUTOTESTS] (cpu/ee_cop0/performance,
+;; "setting pccr"); and CTE (bit 31), which that line does not write
+;; ([EEUM] ch. 10, the layout from memory *(unverified)*)
+(defconstant +pccr-writable+ #x800FFBFE)
 
 ;; kernel mode: KSU = 0, or EXL or ERL set
 (defmacro cop0-kernel-p ()
@@ -59,7 +65,8 @@
 
 ;; MTC0: "CPR[0, rd] <- GPR[rt]31..0". Read-only registers keep their value
 ;; (Random, BadVAddr, PRId, BadPAddr and Cause, whose bits the hardware
-;; sets); Status keeps its read-only bits; writing Compare clears the timer
+;; sets); Status keeps its read-only bits; PCCR takes its writable bits
+;; (the word is MTPS's with specifier 0); writing Compare clears the timer
 ;; interrupt (Cause.IP7) [EEUM] "Compare Register".
 (defmips mtc0 (:only :r5900) (:asm "mtc0" rt rd) (:doc "Move to System Control Coprocessor")
   (let ((v (wrap 32 (reg gpr rt))) (c (mips-cop0 cpu)))
@@ -69,6 +76,7 @@
                                     (logand (aref c 12) (wrap 32 (lognot +st-writable+))))))
       (11 (setf (aref c 11) v
                 (aref c 13) (logand (aref c 13) (wrap 32 (lognot +cause-ip7+)))))
+      (25 (setf (aref c 25) (logand v +pccr-writable+)))
       (t (setf (aref c rd) v)))))
 
 ;;; ---- debug and performance registers ([EECORE] MFBPC ... MTPC, [EEUM] ch. 10) -------
@@ -98,12 +106,17 @@
 (defmips mtdvbm (:only :r5900) (:asm "mtdvbm" rt) (:doc "Move to Data Value Breakpoint Mask")
   (setf (aref (mips-cop0x cpu) 6) (wrap 32 (reg gpr rt))))
 
-;; MFPS/MTPS: the counter control PCCR (CPR[0,25]); the register field
-;; must be 0. MFPC/MTPC: counter PCR0 or PCR1 (the field's low bit).
+;; MFPS/MTPS: the counter control PCCR (CPR[0,25]); the manual has the
+;; specifier (the register field) as 0. On a console [PS2AUTOTESTS]
+;; (cpu/ee_cop0/performance) MFPS with any specifier reads PCCR, MTPS
+;; writes it only with specifier 0 (with 15: nothing), and only its
+;; writable bits. MFPC/MTPC: counter PCR0 or PCR1 (the field's low bit,
+;; the same lines).
 (defmips mfps (:only :r5900) (:asm "mfps" rt f1_5) (:doc "Move from Performance Counter Control")
   (set-reg gpr rt (reg32 (reg cop0 25))))
 (defmips mtps (:only :r5900) (:asm "mtps" rt f1_5) (:doc "Move to Performance Counter Control")
-  (set-reg cop0 25 (wrap 32 (reg gpr rt))))
+  (when (= f1_5 0)
+    (set-reg cop0 25 (logand (wrap 32 (reg gpr rt)) +pccr-writable+))))
 (defmips mfpc (:only :r5900) (:asm "mfpc" rt f1_5) (:doc "Move from Performance Counter")
   (set-reg gpr rt (reg32 (aref (mips-cop0x cpu) (+ 8 (wrap 1 f1_5))))))
 (defmips mtpc (:only :r5900) (:asm "mtpc" rt f1_5) (:doc "Move to Performance Counter")
