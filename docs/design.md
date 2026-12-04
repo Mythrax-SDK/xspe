@@ -190,6 +190,7 @@ src/isa/rsx       the RSX (GPU): methods on the abstract graphics state, the FIF
 src/isa/x86       x86-64: encodings and semantics (gen/ from the SDM), cost models
 src/isa/spirv     SPIR-V: encodings and semantics (gen/ from the grammar), cost models
 src/isa/rv64      RISC-V RV64: the skeleton of a new ISA in both roles (gen/ from riscv-opcodes; isa.md)
+src/isa/cbc       the C bitcode: what tools/xcc lowers C to (a guest so far)
 src/isa/mips      MIPS: the PS1's R3000A and the PS2's R5900 as models of one description (gen/ from binutils)
 src/isa/m68k      the Motorola 680x0: the 68000 to the 68060, the CPU32 and the SCC68070 as models of one
                   description (gen/ from binutils, tools/m68kgen); a guest ISA, no machine yet

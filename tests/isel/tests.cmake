@@ -96,6 +96,14 @@ if(NOT XSPE_MIPS_BUS)
     xspe_eval_test(isel_mipsi386_xor ${XSPE_CORE} ${PROJECT_SOURCE_DIR}/tests/isa/x86/map-xor.lisp ${mipsi386_i686}
         ${CMAKE_CURRENT_LIST_DIR}/mipsi386x.lisp)
 endif()
+# VR4300 -> IA-32 (i486), an HLE build's (tests/isa/mips/vrhle.lisp): a 64-bit register as two halves of 32
+# bits, "high = the sign of low" where proved (mipsi386.lisp); every plan proved. The VR4300 alone, without
+# a machine's bus, in any build
+xspe_mips_files(isel_vr vr4300 OFF)
+i386_files(isel_vr_i386 i486 ${PROJECT_SOURCE_DIR}/tests/isa/i386/feat0.lisp)
+xspe_eval_test(isel_vr4300i386 ${XSPE_CORE} ${PROJECT_SOURCE_DIR}/tests/isa/mips/vrhle.lisp ${isel_vr} ${isel_vr_i386}
+    ${PROJECT_SOURCE_DIR}/src/isa/i386/cost/i486.lisp ${PROJECT_SOURCE_DIR}/src/isa/i386/cost.lisp
+    ${XSPE_ISEL_CORE} ${XSPE_ISEL_I386} ${XSPE_ISEL_MIPSI386} ${CMAKE_CURRENT_LIST_DIR}/vr4300i386.lisp)
 # 680x0 -> 680x0: the 68020 as its own host and as the 68000's, the 68060 as its own
 # (src/isel/m68k.lisp, m68km68k.lisp), every covering against the guest instruction on random inputs
 xspe_eval_test(isel_m68k ${XSPE_CORE} ${XSPE_M68K} ${XSPE_ISEL_CORE} ${XSPE_ISEL_M68K} ${XSPE_ISEL_M68KM68K}
@@ -130,9 +138,4 @@ list(TRANSFORM XSPE_A32 REPLACE "/model/${XSPE_A32_MODEL}\\.lisp$" "/model/a9.li
 set(isel_a32x86_lisp ${XSPE_CORE} ${isel_a32_a9} ${XSPE_X86} ${XSPE_ISEL_CORE} ${XSPE_ISEL_X86} ${XSPE_ISEL_A32X86}
     ${CMAKE_CURRENT_LIST_DIR}/a32names.lisp)
 xspe_eval_test(isel_a32 ${isel_a32x86_lisp} ${CMAKE_CURRENT_LIST_DIR}/a32.lisp)
-# not run yet, a gap of the WIP recompiler (src/sys/vita/README.md, "Open
-# items"): the check of ldr-l-t1's plans on samples stops in ctil with
-# "unbound variable: CPU", and mov-r-a1's plans agree on 0 of 8 samples (the
-# prover refutes them too, isel_prove_a32); it has no golden file
-set_tests_properties(isel_a32 PROPERTIES DISABLED TRUE)
 xspe_eval_test(isel_prove_a32 ${isel_a32x86_lisp} ${CMAKE_CURRENT_LIST_DIR}/provea32.lisp)

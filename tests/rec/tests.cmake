@@ -5,6 +5,27 @@
 # Only for a build whose CPU host has a recompiler (XSPE_REC, docs/isa.md)
 # and whose guest is the PPU (the Vita's recompiler build has the AArch32
 # guest's glue in XSPE_REC, which these tests do not load).
+# The VR4300 recompiled onto IA-32 (src/rec/mipsi386*.lisp) against its interpreter, in any build: lowered
+# to C with -m32 -march=i486 where the compiler can (XSPE_HAVE_I486, tests/CMakeLists.txt), so the blocks
+# are i486 code; the machine's part is tests/rec/vrn64.lisp's
+if(XSPE_HAVE_I486)
+    xspe_mips_files(rec_vr vr4300 ON)
+    i386_files(rec_vr_i386 i486 ${PROJECT_SOURCE_DIR}/tests/isa/i386/feat0.lisp)
+    set(rec_vr_lisp ${XSPE_CORE} ${rec_vr} ${CMAKE_CURRENT_LIST_DIR}/vrn64.lisp ${rec_vr_i386}
+        ${PROJECT_SOURCE_DIR}/src/isa/i386/cost/i486.lisp ${PROJECT_SOURCE_DIR}/src/isa/i386/cost.lisp
+        ${XSPE_ISEL_CORE} ${XSPE_ISEL_I386} ${XSPE_ISEL_MIPSI386})
+    foreach(f package regmap mipsi386m hosts emit gen block mipsi386)
+        list(APPEND rec_vr_lisp ${PROJECT_SOURCE_DIR}/src/rec/${f}.lisp)
+    endforeach()
+    string(REPLACE ";" "\\;" rec_vr_cc "-DCC=${CMAKE_C_COMPILER};-m32;-march=i486")
+    add_test(NAME rec_vr4300_i486
+        COMMAND ${CMAKE_COMMAND} -DCTIL=$<TARGET_FILE:ctil> -DPREFIX=${XSPE_PREFIX} ${rec_vr_cc}
+            -DRT=${PROJECT_SOURCE_DIR}/tools/ctil/resolute -DOUT=${CMAKE_CURRENT_BINARY_DIR}/lower
+            "-DINPUT=${rec_vr_lisp};${CMAKE_CURRENT_LIST_DIR}/vrdiff.lisp" -DNAME=rec_vr4300_i486
+            -DEXPECTED=${XSPE_GOLDEN_DIR}/rec_vr4300_i486.out -P ${PROJECT_SOURCE_DIR}/tests/lowcmp.cmake)
+    set_tests_properties(rec_vr4300_i486 PROPERTIES LABELS golden)
+endif()
+
 if(NOT XSPE_REC OR NOT "ppc" IN_LIST XSPE_GUESTS)
     return()
 endif()

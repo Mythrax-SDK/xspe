@@ -418,6 +418,8 @@
                ((and (constantp x) (boundp x) (integerp (symbol-value x))) (bv-const (symbol-value x)))
                (t (unprovable "a free variable" x)))))
       ((atom x) (unprovable "not an integer" x))
+      ;; a quoted integer (CASE's keys) is the integer
+      ((and (eq (car x) 'quote) (integerp (second x))) (bv-const (second x)))
       ((eq (car x) :reg) (leaf-input x *prove-reg-width*))
       ((eq (car x) :fpr) (rf-input (list :rf :fpr (second x))))
       ((eq (car x) :rf) (rf-input x))
@@ -587,6 +589,9 @@
                                             (<= (logxor 1 (bv-lt b a)))
                                             (t (logxor 1 (bv-lt a b)))))))
               (if (and (eq op '/=) (cddr vs)) (unprovable "/= of more than two" x) r)))
+           ;; EQL of two integers (CASE's test) is =: the prover's values are integers
+           ((and (eq op 'eql) (= (length args) 2))
+            (let ((vs (blast-args args env nil))) (bv-eq (first vs) (second vs))))
            ((eq op 'zerop) (bv-zerop (blast (car args) env nil)))
            ((eq op 'plusp) (let ((v (blast (car args) env nil)))
                              (aig-and (logxor 1 (svref v (1- (length v)))) (logxor 1 (bv-zerop v)))))

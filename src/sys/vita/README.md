@@ -116,19 +116,20 @@ not known yet.
 
 - The recompiler (`-DXSPE_MACHINE_INTERP=OFF`, the pair `a32x86`) is not
   complete, so the default build interprets. What is known:
-  - mov-r-a1's plans (MOV, register, with a shift) are wrong: they agree on
-    0 of 8 samples, and the prover refutes two coverings (a ROR of an
-    immediate count). The cover's choice between the shift types is the
-    suspect; not found yet.
-  - The check of ldr-l-t1's plans on samples (`tests/isel/a32.lisp`) stops
-    in ctil with "unbound variable: CPU"; `isel_a32` is disabled until it
-    runs, and it has no golden file.
-  - Five coverings (add-i-t3, cmp-i-t2, mov-i-t2) are not proved: the
-    prover does not know the test EQL.
-  - A recompiled run of a game (`gamerun_vita_game_gxm`) is not the interpreter's
-    run: 0 draws and 1 frame shown, where the interpreter makes 547 draws
-    and shows 122 frames. The hash of the state (`--state-hash`) is the
-    check of a fix: the two builds must give the same hash.
+  - The plans of the 56 instructions of `tests/isel/a32names.lisp` agree
+    with the guest on all samples (`isel_a32`), and the prover proves
+    their 82 coverings (`isel_prove_a32`). The plans of the other
+    instructions are not checked yet. Three variants have guards that no
+    sample satisfies (0/0): blx-r-t1 in an IT block but not its last
+    instruction, and it-t1 in an IT block, where the Arm ARM makes them
+    UNPREDICTABLE.
+  - A recompiled run of a game (`gamerun_vita_game_gxm`, a build with
+    `-DXSPE_MACHINE_INTERP=OFF`) now passes: 634 draws, 6 modules, 139
+    frames shown in 9054 M instructions (LittleBigPlanet, PCSA00017 1.22,
+    GT 1030). Before the fix of mov-r-a1's plans (ASR and ROR were
+    covered as RRX) it made 0 draws and showed 1 frame. Not yet checked:
+    that the recompiled run's state is the interpreter's at the same
+    instruction (`--state-hash` of the two builds).
 - An MP4 demuxer (ScarletNX's is FFmpeg's, `src/vita/hle/mp4.c`): with it,
   the movies play through the media layer's H.264 and AAC decoders, and
   `hle/movie.lisp` gives their streams and units instead of an empty movie.

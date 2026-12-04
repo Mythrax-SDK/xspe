@@ -13,7 +13,7 @@ static L S_IF, S_PROGN, S_LET, S_LETX, S_SETQ, S_FLET, S_LABELS, S_MACROLET,
     S_BLOCK, S_RETURN_FROM, S_TAGBODY, S_GO, S_CATCH, S_THROW, S_UNWIND_PROTECT,
     S_THE, S_LOCALLY, S_EVAL_WHEN, S_MVB, S_MVL, S_MVPROG1, S_MVCALL,
     S_LOAD_TIME_VALUE, S_DEFUN_, S_DEFMACRO_, S_SYMBOL_MACROLET, S_SETF,
-    S_BLOCK_MARK, S_TAG_MARK, S_MACRO_MARK, S_SPECIAL;
+    S_BLOCK_MARK, S_TAG_MARK, S_MACRO_MARK, S_SPECIAL, S_FRAME_MARK, S_FRAME_HEAP;
 
 int mv_set;
 L mv_list;
@@ -121,11 +121,70 @@ static frame *cell_frame(L c, L form)
 
 /* ---- environment helpers ------------------------------------------------- */
 
+/* Frames. A LET, a LET* or a function's lambda list binds its lexical variables into one frame: a
+ * header cons (FRAME-MARK . the last slot bound) followed by one (variable . value) slot per variable,
+ * contiguous on the evaluator's stack, so the environment gets one entry per contour rather than one
+ * per variable, and a lookup scans the span from its newest slot down. The slots are reserved before
+ * any init form runs (whose own conses go above them); a special variable's slot stays (NIL . NIL).
+ * A closure that captures the frame turns its header into (FRAME-HEAP . the bound slots, newest
+ * first, on the heap), which the stack's entry and the closure's share (env_to_heap). */
+
+typedef struct {
+	L entry; /* the environment's cons holding the header */
+	L next;  /* the next slot to bind */
+} fbuild;
+
+static L frame_open(int n, L env, fbuild *fb)
+{
+	L h = estk_cons(S_FRAME_MARK, NIL);
+	int i;
+	CDR(h) = h; /* none bound */
+	for (i = 0; i < n; i++)
+		estk_cons(NIL, NIL);
+	fb->next = h + 1;
+	fb->entry = estk_cons(h, env);
+	return fb->entry;
+}
+
+static void frame_bind(fbuild *fb, L var, L val)
+{
+	L h = CAR(fb->entry);
+	if (!SYMBOLP(var))
+		ctil_error(var, "variable name is not a symbol");
+	if (var->u.s.flags & SF_CONST)
+		ctil_error(var, "cannot bind a constant");
+	if (var->u.s.flags & SF_SPECIAL) {
+		bind_special(var, val);
+		fb->next++;
+		return;
+	}
+	if (CAR(h) == S_FRAME_HEAP) {
+		/* a closure holds the header: this binding is after it, so a new header, not seen by it */
+		CAR(fb->entry) = cons(S_FRAME_HEAP, cons(cons(var, val), CDR(h)));
+		fb->next++;
+		return;
+	}
+	CAR(fb->next) = var;
+	CDR(fb->next) = val;
+	CDR(h) = fb->next;
+	fb->next++;
+}
+
 static L env_lookup_cell(L env, L sym)
 {
 	for (; env != NIL; env = CDR(env)) {
-		L b = CAR(env);
-		if (CAR(b) == sym)
+		L b = CAR(env), k = CAR(b);
+		if (k == S_FRAME_MARK) {
+			L c;
+			for (c = CDR(b); c != b; c--)
+				if (CAR(c) == sym)
+					return c;
+		} else if (k == S_FRAME_HEAP) {
+			L l;
+			for (l = CDR(b); l != NIL; l = CDR(l))
+				if (CAR(CAR(l)) == sym)
+					return CAR(l);
+		} else if (k == sym)
 			return b;
 	}
 	return NULL;
@@ -173,6 +232,23 @@ static L env_to_heap(L env)
 	L head = NIL, tail = NIL, e;
 	for (e = env; in_estk(e); e = CDR(e)) {
 		L c;
+		if (in_estk(CAR(e)) && CAR(CAR(e)) == S_FRAME_MARK) {
+			/* its bound slots to the heap, newest first, in a header the copy below takes */
+			L h = CAR(e), s, l = NIL, t = NIL;
+			for (s = CDR(h); s != h; s--) {
+				L cell;
+				if (CAR(s) == NIL)
+					continue;
+				cell = cons(cons(CAR(s), CDR(s)), NIL);
+				if (t == NIL)
+					l = cell;
+				else
+					CDR(t) = cell;
+				t = cell;
+			}
+			CAR(h) = S_FRAME_HEAP;
+			CDR(h) = l;
+		}
 		if (in_estk(CAR(e)))
 			CAR(e) = estk_copy(CAR(e));
 		c = cons(CAR(e), NIL);
@@ -281,6 +357,25 @@ static L keyword_of(L sym)
 	return intern(buf);
 }
 
+/* the slots an ordinary lambda list's frame needs: one per variable, and one per supplied-p */
+static int ll_slots(L ll)
+{
+	int n = 0;
+	L p;
+	for (p = ll; CONSP(p); p = CDR(p)) {
+		L x = CAR(p);
+		if (x == S_OPTIONAL || x == S_REST || x == S_BODY || x == S_KEY || x == S_ALLOW_OTHER_KEYS || x == S_AUX ||
+		    x == S_WHOLE || x == S_ENVIRONMENT)
+			continue;
+		n++;
+		if (CONSP(x) && CONSP(CDR(x)) && CONSP(CDR(CDR(x))))
+			n++;
+	}
+	if (p != NIL)
+		n++;
+	return n;
+}
+
 static L bind_ll(L ll, L args, L env, L fenv, int macro, L whole, L form)
 {
 	enum { REQ, OPT, REST, KEY, AUX } state = REQ;
@@ -288,8 +383,26 @@ static L bind_ll(L ll, L args, L env, L fenv, int macro, L whole, L form)
 	int have_key = 0, allow_other = 0, have_rest = 0;
 	L keys_seen = NIL;
 	L p = ll;
+	fbuild fb;
+	/* an ordinary lambda list binds into one frame; a macro's, which may destructure, binds as before */
+	if (!macro)
+		env = frame_open(ll_slots(ll), env, &fb);
+#define BIND(var, val) \
+	do { \
+		if (macro) \
+			env = bind_var((var), (val), env); \
+		else \
+			frame_bind(&fb, (var), (val)); \
+	} while (0)
+#define BIND_PATTERN(pat, val) \
+	do { \
+		if (macro) \
+			env = bind_pattern((pat), (val), env, fenv, form); \
+		else \
+			frame_bind(&fb, (pat), (val)); \
+	} while (0)
 	if (macro && CONSP(p) && CAR(p) == S_WHOLE) {
-		env = bind_var(CAR(CDR(p)), whole, env);
+		BIND(CAR(CDR(p)), whole);
 		p = CDR(CDR(p));
 	}
 	for (; CONSP(p); p = CDR(p)) {
@@ -300,7 +413,7 @@ static L bind_ll(L ll, L args, L env, L fenv, int macro, L whole, L form)
 		}
 		if (x == S_REST || x == S_BODY) {
 			p = CDR(p);
-			env = bind_pattern(CAR(p), estk_copy(args), env, fenv, form);
+			BIND_PATTERN(CAR(p), estk_copy(args));
 			rest_args = args;
 			have_rest = 1;
 			state = REST;
@@ -322,14 +435,14 @@ static L bind_ll(L ll, L args, L env, L fenv, int macro, L whole, L form)
 		}
 		if (x == S_ENVIRONMENT) {
 			p = CDR(p);
-			env = bind_var(CAR(p), macro ? macro_env_arg : fenv, env);
+			BIND(CAR(p), macro ? macro_env_arg : fenv);
 			continue;
 		}
 		switch (state) {
 		case REQ:
 			if (!CONSP(args))
 				ctil_error(form, "too few arguments");
-			env = bind_pattern(x, CAR(args), env, fenv, form);
+			BIND_PATTERN(x, CAR(args));
 			args = CDR(args);
 			break;
 		case OPT: {
@@ -341,9 +454,9 @@ static L bind_ll(L ll, L args, L env, L fenv, int macro, L whole, L form)
 				if (CONSP(CDR(x)) && CONSP(CDR(CDR(x))))
 					svar = CAR(CDR(CDR(x)));
 			}
-			env = bind_pattern(var, supplied ? CAR(args) : eval(init, env, fenv), env, fenv, form);
+			BIND_PATTERN(var, supplied ? CAR(args) : eval(init, env, fenv));
 			if (svar)
-				env = bind_var(svar, BOOL(supplied), env);
+				BIND(svar, BOOL(supplied));
 			if (supplied)
 				args = CDR(args);
 			break;
@@ -366,9 +479,9 @@ static L bind_ll(L ll, L args, L env, L fenv, int macro, L whole, L form)
 				kw = keyword_of(var);
 			keys_seen = estk_cons(kw, keys_seen);
 			v = find_key(rest_args, kw, &found);
-			env = bind_pattern(var, found ? v : eval(init, env, fenv), env, fenv, form);
+			BIND_PATTERN(var, found ? v : eval(init, env, fenv));
 			if (svar)
-				env = bind_var(svar, BOOL(found), env);
+				BIND(svar, BOOL(found));
 			break;
 		}
 		case AUX: {
@@ -377,13 +490,13 @@ static L bind_ll(L ll, L args, L env, L fenv, int macro, L whole, L form)
 				var = CAR(x);
 				init = car(CDR(x));
 			}
-			env = bind_var(var, eval(init, env, fenv), env);
+			BIND(var, eval(init, env, fenv));
 			break;
 		}
 		}
 	}
 	if (p != NIL) { /* dotted lambda list: (a b . rest) */
-		env = bind_var(p, estk_copy(args), env);
+		BIND(p, estk_copy(args));
 		have_rest = 1;
 	}
 	if (have_key) {
@@ -410,6 +523,8 @@ static L bind_ll(L ll, L args, L env, L fenv, int macro, L whole, L form)
 	else if (!have_rest && args != NIL)
 		ctil_error(form, "too many arguments");
 	return env;
+#undef BIND
+#undef BIND_PATTERN
 }
 
 /* ---- apply ---------------------------------------------------------------- */
@@ -698,29 +813,37 @@ static void set_var(L sym, L val, L env, L form)
 static L eval_let(L form, L env, L fenv, int seq)
 {
 	L bindings = car(CDR(form)), body = CDR(CDR(form));
-	L newenv = env, stk = estk_top;
+	L newenv, stk = estk_top;
 	size_t save_sp = sp;
 	L r;
-	L pending = NIL; /* parallel let: evaluate all, then bind */
 	L b;
+	int n = 0;
+	fbuild fb;
 	body = parse_body(body, NULL, NULL);
-	for (b = bindings; CONSP(b); b = CDR(b)) {
-		L x = CAR(b), var, val;
-		if (CONSP(x)) {
-			var = CAR(x);
-			val = CONSP(CDR(x)) ? eval(CAR(CDR(x)), seq ? newenv : env, fenv) : NIL;
-		} else {
-			var = x;
-			val = NIL;
+	for (b = bindings; CONSP(b); b = CDR(b))
+		n++;
+	newenv = frame_open(n, env, &fb);
+	if (seq) {
+		for (b = bindings; CONSP(b); b = CDR(b)) {
+			L x = CAR(b);
+			if (CONSP(x))
+				frame_bind(&fb, CAR(x), CONSP(CDR(x)) ? eval(CAR(CDR(x)), newenv, fenv) : NIL);
+			else
+				frame_bind(&fb, x, NIL);
 		}
-		if (seq)
-			newenv = bind_var(var, val, newenv);
-		else
-			pending = estk_cons(estk_cons(var, val), pending);
+	} else {
+		/* every init form first, in the outer environment, its value kept in its slot's CDR; then the
+		   variables, in order (a special's binding made then, as before) */
+		L s = fb.next;
+		for (b = bindings; CONSP(b); b = CDR(b), s++) {
+			L x = CAR(b);
+			CDR(s) = CONSP(x) && CONSP(CDR(x)) ? eval(CAR(CDR(x)), env, fenv) : NIL;
+		}
+		for (b = bindings; CONSP(b); b = CDR(b)) {
+			L x = CAR(b);
+			frame_bind(&fb, CONSP(x) ? CAR(x) : x, CDR(fb.next));
+		}
 	}
-	if (!seq)
-		for (pending = nreverse(pending); CONSP(pending); pending = CDR(pending))
-			newenv = bind_var(CAR(CAR(pending)), CDR(CAR(pending)), newenv);
 	r = eval_body(body, newenv, fenv);
 	{
 		int ms = mv_set;
@@ -1216,6 +1339,8 @@ void eval_init(void)
 	S_BLOCK_MARK = make_symbol("BLOCK-MARK");
 	S_TAG_MARK = make_symbol("TAG-MARK");
 	S_MACRO_MARK = make_symbol("MACRO-MARK");
+	S_FRAME_MARK = make_symbol("FRAME-MARK");
+	S_FRAME_HEAP = make_symbol("FRAME-HEAP");
 }
 
 /* used by builtins: mark a symbol special (defvar) */
@@ -1280,6 +1405,8 @@ void eval_prims_init(void)
 	gc_root(&S_BLOCK_MARK);
 	gc_root(&S_TAG_MARK);
 	gc_root(&S_MACRO_MARK);
+	gc_root(&S_FRAME_MARK);
+	gc_root(&S_FRAME_HEAP);
 	gc_root_fn(eval_roots);
 	gc_root(&exp_cache);
 	gc_root(&macro_env_arg);

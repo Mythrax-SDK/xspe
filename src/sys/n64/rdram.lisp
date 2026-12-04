@@ -155,3 +155,40 @@
 (defun ri-reset ()
   (dotimes (i 8) (setf (aref *ri* i) 0))
   nil)
+
+;;; ---- code lines -----------------------------------------------------------------------------------
+;; A recompiler (src/rec/mipsi386.lisp) translates the CPU's code from
+;; RDRAM; what it translated must not change under it. It marks the 256-byte
+;; lines it read code from (*CODE-LINES*); a write to RDRAM, by the CPU or a
+;; DMA, into a marked line unmarks it and queues it (*CODE-DIRTY*), and the
+;; recompiler drops the blocks that may hold its code before it runs
+;; another (all of them when more lines were written than the queue holds:
+;; *CODE-OVERFLOW*). Data next to code shares a 4 KiB page with it, not a
+;; line, mostly ([OPTN64] core/hle/codetrack.s tracks 256-byte lines too).
+;; A build whose CPU runs in its interpreter only (the interp switch) has
+;; none of this.
+
+(defconstant +code-queue+ 64)
+(declaim (type (simple-array u8 (32768)) *code-lines*) (type (simple-array u32 (64)) *code-dirty*)
+         (type u8 *code-ndirty* *code-overflow*))
+(defparameter *code-lines* (make-array 32768 :element-type '(unsigned-byte 8) :initial-element 0)
+  "1 for each 256-byte line of RDRAM (8 MiB) a recompiled block holds code of")
+(defparameter *code-dirty* (make-array 64 :element-type '(unsigned-byte 32) :initial-element 0)
+  "the marked lines written since the recompiler last looked")
+(defparameter *code-ndirty* 0)
+(defparameter *code-overflow* 0 "1: more lines were written than *CODE-DIRTY* holds")
+
+(defun code-line-check (p)
+  (declare (type u32 p))
+  (let ((ln (ash p -8)))
+    (when (and (< ln 32768) (/= (aref *code-lines* ln) 0))
+      (setf (aref *code-lines* ln) 0)
+      (if (< *code-ndirty* +code-queue+)
+          (progn (setf (aref *code-dirty* *code-ndirty*) ln)
+                 (setq *code-ndirty* (+ *code-ndirty* 1)))
+          (setq *code-overflow* 1))))
+  nil)
+
+(defmacro code-write (p)
+  "RDRAM at physical P is written (header)"
+  `(build-case (:interp nil) (t (code-line-check ,p))))

@@ -208,6 +208,14 @@ they belong to.
   Memory Cards" (the pad's sequence), "Kernel (BIOS)" (the function tables,
   memory map, events, threads, exceptions), "CDROM File Formats" (SYSTEM.CNF,
   PS-X EXE), each cited where used (`docs/<chapter>.md` of the same commit).
+- **[PS1TESTS]** J. Czekański. *ps1-tests*,
+  https://github.com/JaCzekanski/ps1-tests, commit
+  `f727802fead11f1daa7549285548392ef87749cb` (2023-03-05), MIT. Test
+  programs for the PS1, each with the log that a console printed
+  (`<area>/<program>/psx.log`). Read for facts only: what a program
+  executes (`main.cpp`) and which result the console gave. The description
+  that relies on a result names the program and its test, and the tests of
+  xspe use programs of their own.
 - **[EECORE]** Sony Computer Entertainment Inc. *EE Core Instruction Set
   Manual* (PlayStation 2 developer documentation). The R5900's own
   instructions (MULT with rd, MADD, pipeline 1, SA, LQ/SQ, MMI, COP0, the
@@ -1140,6 +1148,10 @@ code is never translated or copied. Cite the file and the commit.
   lexer (`src/cf_pp.c`), its parser and type checker (`src/cf_parse.c`), their
   tables (`src/cfront.h`) and the buffers and interned names of `src/util.c`,
   ported as tools/xcc (`pp.c`, `parse.c`, `cc.h`, `util.c`).
+- **[C23]** ISO/IEC 9899:2024, *Programming languages - C*, as its last public
+  working draft N3220 (2024-02-22), https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3220.pdf.
+  6.3.1.3 (conversions of integers), 6.5.5 to 6.5.12 (the operators): what each
+  instruction of the C bitcode does (src/isa/cbc), from memory of the text *(unverified)*.
 - **[UCAS]** ucas, commit `526ad07c908c275242f399a13f96fa54166b101c`
   (2026-12-01): the x86-64, GT 1030, RTX 3060 Ti (ga104), Steam Deck
   (vangogh) and RTX 4090 cost tables, and the generic CPU and GPU models
@@ -1183,9 +1195,19 @@ code is never translated or copied. Cite the file and the commit.
   voodoo_regs); the PCI scan (vendor 121A, devices 0001 and 0002, BAR0 of
   16 MiB, initEnable at config 0x40), the reset and video set-up order,
   the 640x480 timings, the PLL writes through dacData and the 150 pages of
-  fbiInit2 are src/isa/voodoo/host.lisp's; its combiner search on four
+  fbiInit2 are src/isa/voodoo/host.lisp's and display.lisp's; its combiner search on four
   pseudo-random input sets (the guest combine matched by trial, fallbacks
   counted) is what src/isel/vd.lisp does with a proof instead.
+  Its loader `dos/o64.asm` (O64.COM, nasm Intel syntax) is taken, at the
+  user's word (the author's own project), and translated to AT&T syntax as
+  tools/dosload/dosload.S: the CPU and FPU checks, XMS, the demand paging
+  and region table, rm_call, the clock, ring 3 with a TSS, the report.
+  The file and console calls, X_MAPFILE of any file, mkdir and the exit
+  port are this tree's (tools/dosload/README.md). The disk making of
+  `dos/mkdisks.sh` and the 86Box driving of `dos/run86.py` are redone in
+  tools/dosload/dos86.py; its `dos/86box.patch` (port 0xE9 to a file, the
+  exit port 0xEA, the manager's screenshot/key/regs) is what the DOS tests
+  need in 86Box.
 - **[MAME]** MAME, https://github.com/mamedev/mame, BSD-3-Clause, commit
   `9827254c` (2026-11-18), `src/devices/video/voodoo.cpp` and
   `voodoo_render.cpp`. Read for facts only where [SST1] is silent or
@@ -1199,7 +1221,16 @@ code is never translated or copied. Cite the file and the commit.
 - **[86BOX]** 86Box, https://github.com/86Box/86Box, GPL-2.0-or-later,
   commit `3434f88` (2026-11-29), `src/video/vid_voodoo*.c`. Read for facts
   only, to confirm [MAME]'s where they agree (the fog table's index and
-  blend); nothing copied.
+  blend); nothing copied. The same tree, built with [OPTN64]'s
+  `dos/86box.patch`, runs the DOS tests (tools/dosload/dos86.py): machine
+  `alfredo` (Intel Classic/PCI, i486DX2-66), its `voodoo_2` card, and its
+  SoftFloat x87 (`fpu_softfloat = 1`; the default x87 rounded a 64-bit
+  FILD to 53 bits in tests/lower/x87.lisp case 4).
+- **[FREEDOS]** FreeDOS 1.4, the "LiteUSB" image `FD14-LiteUSB.zip`
+  (`FD14LITE.img`: kernel 2043, FreeCOM 0.86, HimemX 3.38), the DOS of the
+  DOS tests; tools/dosload/dos86.py makes its boot disk from the zip,
+  outside the tree. The loader's INT 21h and XMS calls are [OPTN64]'s,
+  plus INT 21h 39h (mkdir) for the guest file system.
 - **[LLVMMC]** LLVM 23.1.2, `llvm-mc --triple=riscv64 -show-encoding` (the
   FreeBSD package `llvm23`): the RV64 words that tests/isa/rv64/enc.lisp
   expects, an assembler written apart from riscv-opcodes. Likewise

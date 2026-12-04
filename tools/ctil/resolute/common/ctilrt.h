@@ -30,9 +30,39 @@
 #pragma STDC FP_CONTRACT OFF
 #endif
 /* (a 32-bit x86 compiler with SSE2 math evaluates float and double in SSE
- * registers at their own type, whatever its float.h says: method 0) */
-#if (!defined(FLT_EVAL_METHOD) || FLT_EVAL_METHOD != 0) && !(defined(__i386__) && defined(__SSE2_MATH__))
-#error "the generated C needs FLT_EVAL_METHOD 0: float and double operations rounded to their own type"
+ * registers at their own type, whatever its float.h says: method 0)
+ *
+ * The x87 (a 32-bit x86 compiler without SSE2 math: the i486, i586 and i686
+ * models of src/isa/i386, CTIL_X87 1) keeps a result in its 80-bit
+ * registers, rounded to the precision control's width (PC) with the
+ * exponent range of the extended format, until it is stored [I486PRM].
+ * The C here makes each operation one IEEE rounding all the same:
+ *
+ *  - PC is set to 53 bits before main and in each thread (CTIL_N(fpu_init));
+ *  - each result goes through a store of its own type (CTIL_N(rf32),
+ *    CTIL_N(rf64): a volatile variable, which neither compiler keeps in a
+ *    register), so a float is rounded once more from the 53-bit result.
+ *    For +, -, *, / and sqrt of floats that second rounding is innocuous:
+ *    53 >= 2 * 24 + 2 [FIGUEROA95];
+ *  - a double result is rounded once by PC, except where it is tiny: the
+ *    store then rounds it again to the subnormal grid, which can differ
+ *    from one rounding (a product 1.5 (1 - 2^-60) 2^-1074 gives 2^-1073,
+ *    not 2^-1074). A sum or difference that is tiny is exact [IEEE754]
+ *    (both operands are multiples of 2^-1074, and so is the sum), a square
+ *    root is never tiny; a product or quotient whose PC result is under
+ *    2^-1021 is made again in integers (CTIL_N(tiny64));
+ *  - an integer of 64 bits from 2^63 is converted as half of it with its
+ *    lowest bit kept as a sticky bit (the compilers convert it as a signed
+ *    integer plus 2^64, a second rounding).
+ *
+ * Elsewhere CTIL_X87 is 0 and these are the identity. */
+#if defined(__i386__) && !defined(__SSE2_MATH__)
+#define CTIL_X87 1
+#else
+#define CTIL_X87 0
+#if !defined(FLT_EVAL_METHOD) || (FLT_EVAL_METHOD != 0 && !defined(__i386__))
+#error "the generated C needs FLT_EVAL_METHOD 0, or the x87 of a 32-bit x86 compiler"
+#endif
 #endif
 
 #ifndef CTIL_PREFIX
@@ -335,6 +365,210 @@ CTIL_INLINE double CTIL_N(bits_f64)(uint64_t u)
 	return d;
 }
 
+/* ---- one rounding per operation on the x87 (the comment at the top) ---------- */
+
+#if CTIL_X87
+/* the value rounded to a float or a double by a store: the argument is a
+   long double, so that no conversion before the store rounds it */
+CTIL_INLINE float CTIL_N(rf32)(long double v)
+{
+	volatile float t = (float)v;
+	return t;
+}
+CTIL_INLINE double CTIL_N(rf64)(long double v)
+{
+	volatile double t = (double)v;
+	return t;
+}
+/* the precision control (bits 8-9 of the control word) at 53 bits, round to nearest */
+CTIL_INLINE void CTIL_N(fpu_init)(void)
+{
+	unsigned short cw;
+	__asm__ __volatile__("fnstcw %0" : "=m"(cw));
+	cw = (unsigned short)((cw & ~0x0F00u) | 0x0200u);
+	__asm__ __volatile__("fldcw %0" : : "m"(cw));
+}
+/* before main, in every program that includes this file */
+__attribute__((constructor, unused)) static void CTIL_N(fpu_init_main)(void) { CTIL_N(fpu_init)(); }
+
+/* finite nonzero double A: its significand (the hidden bit put in) and exponent,
+   A = M 2^E, M normalized to bit 52 */
+CTIL_INLINE uint64_t CTIL_N(tiny_unpack)(uint64_t a, int *e)
+{
+	uint64_t m = a & UINT64_C(0x000FFFFFFFFFFFFF);
+	int x = (int)(a >> 52 & 0x7FF);
+	if (x == 0) {
+		x = 1;
+		while (!(m >> 52))
+			m <<= 1, x--;
+	} else
+		m |= UINT64_C(1) << 52;
+	*e = x - 1075;
+	return m;
+}
+
+/* the double of sign S nearest (ties to even) to (HI 2^64 + LO + STICKY / 2) 2^E, where STICKY 1 means a
+   part under the last bit is nonzero (an infinity from 2^1024). Each bit position at or past 2^-1074
+   and within 53 of the highest one is kept; the rounding's carry runs into the exponent field */
+static uint64_t CTIL_N(tiny_round)(uint64_t s, uint64_t hi, uint64_t lo, int e, int sticky)
+{
+	int top = hi ? 127 : 63, sh, x;
+	uint64_t q, half, rest;
+	while (top >= 0 && !((top >= 64 ? hi >> (top - 64) : lo >> top) & 1))
+		top--;
+	if (top < 0)
+		return s; /* zero (a sticky part alone rounds to zero too: under half of 2^-1074) */
+	x = top + e; /* the value is in [2^x, 2^(x + 1)) */
+	if (x > 1023)
+		return s | UINT64_C(0x7FF0000000000000);
+	sh = x >= -1022 ? top - 52 : -1074 - e;
+	if (sh <= 0) {
+		/* exact: at most 53 bits at or past 2^-1074 */
+		q = lo << -sh;
+		return s | (x >= -1022 ? ((uint64_t)(x + 1022) << 52) + q : q);
+	}
+	if (sh > 128)
+		return s; /* under 2^-1075 */
+	/* q = the kept bits, half = the bit under them, rest = any bit under that */
+	if (sh >= 64) {
+		q = sh == 128 ? 0 : hi >> (sh - 64);
+		half = sh == 64 ? lo >> 63 : sh == 128 ? hi >> 63 : (hi >> (sh - 65)) & 1;
+		rest = sh == 64 ? lo << 1 : sh == 128 ? (hi << 1) | lo : (sh == 65 ? 0 : hi << (129 - sh)) | lo;
+	} else {
+		q = (lo >> sh) | (hi << (64 - sh));
+		half = (lo >> (sh - 1)) & 1;
+		rest = sh == 1 ? 0 : lo << (65 - sh);
+	}
+	if (half && (rest || sticky || (q & 1)))
+		q++;
+	return s | (x >= -1022 ? ((uint64_t)(x + 1022) << 52) + q : q);
+}
+
+/* A * B (MUL 1) or A / B, finite nonzero doubles, rounded once to nearest even */
+static uint64_t CTIL_N(tiny64)(uint64_t a, uint64_t b, int mul)
+{
+	int ea, eb;
+	uint64_t ma = CTIL_N(tiny_unpack)(a, &ea), mb = CTIL_N(tiny_unpack)(b, &eb), s = (a ^ b) & (UINT64_C(1) << 63);
+	if (mul) {
+		/* the 106-bit product from 32-bit halves */
+		uint64_t al = ma & 0xFFFFFFFFu, ah = ma >> 32, bl = mb & 0xFFFFFFFFu, bh = mb >> 32;
+		uint64_t ll = al * bl, lh = al * bh, hl = ah * bl, hh = ah * bh;
+		uint64_t mid = (ll >> 32) + (lh & 0xFFFFFFFFu) + (hl & 0xFFFFFFFFu);
+		uint64_t lo = (mid << 32) | (ll & 0xFFFFFFFFu), hi = hh + (lh >> 32) + (hl >> 32) + (mid >> 32);
+		return CTIL_N(tiny_round)(s, hi, lo, ea + eb, 0);
+	} else {
+		/* 64 quotient bits of MA / MB by long division (both in [2^52, 2^53)), the remainder as sticky */
+		uint64_t q = 0, r = ma;
+		int i;
+		for (i = 0; i < 64; i++) {
+			q <<= 1;
+			if (r >= mb)
+				r -= mb, q |= 1;
+			r <<= 1;
+		}
+		return CTIL_N(tiny_round)(s, 0, q, ea - eb - 63, r != 0);
+	}
+}
+
+/* V (HI:LO) shifted right by N (1 to 127, or more: 0), with STICKY set when a bit that is not 0 left */
+static void CTIL_N(shr128s)(uint64_t *hi, uint64_t *lo, int n, int *sticky)
+{
+	uint64_t h = *hi, l = *lo;
+	if (n >= 128) {
+		*sticky |= (h | l) != 0;
+		*hi = *lo = 0;
+	} else if (n >= 64) {
+		*sticky |= (n == 64 ? l : (l | h << (128 - n))) != 0;
+		*lo = n == 64 ? h : h >> (n - 64);
+		*hi = 0;
+	} else if (n > 0) {
+		*sticky |= (l << (64 - n)) != 0;
+		*lo = l >> n | h << (64 - n);
+		*hi = h >> n;
+	}
+}
+
+/* X * Y + Z of doubles with one rounding to nearest even, in integers: the libm's fma of a 32-bit x86 is
+   not exact where the floats are the x87's (lower_fltdir_i486). A zero, infinite or NaN operand makes the
+   product exact, so the host's operations give the result */
+static double CTIL_N(xfma)(double x, double y, double z)
+{
+	uint64_t a = CTIL_N(f64_bits)(x), b = CTIL_N(f64_bits)(y), c = CTIL_N(f64_bits)(z);
+	uint64_t sign = UINT64_C(1) << 63, inf = UINT64_C(0x7FF0000000000000);
+	uint64_t ph, pl, chh, cl, sp, sc;
+	int ea, eb, ec, ep, top, k, d, sticky = 0;
+	if ((a & ~sign) == 0 || (b & ~sign) == 0 || (a & ~sign) >= inf || (b & ~sign) >= inf || (c & ~sign) >= inf)
+		return CTIL_N(rf64)(x * y + z); /* a zero, infinity or NaN in x * y + z: one rounding */
+	{
+		uint64_t ma = CTIL_N(tiny_unpack)(a, &ea), mb = CTIL_N(tiny_unpack)(b, &eb);
+		uint64_t al = ma & 0xFFFFFFFFu, ah = ma >> 32, bl = mb & 0xFFFFFFFFu, bh = mb >> 32;
+		uint64_t ll = al * bl, lh = al * bh, hl = ah * bl, hh = ah * bh;
+		uint64_t mid = (ll >> 32) + (lh & 0xFFFFFFFFu) + (hl & 0xFFFFFFFFu);
+		pl = (mid << 32) | (ll & 0xFFFFFFFFu);
+		ph = hh + (lh >> 32) + (hl >> 32) + (mid >> 32);
+		ep = ea + eb;
+	}
+	sp = (a ^ b) & sign;
+	if ((c & ~sign) == 0)
+		return CTIL_N(bits_f64)(CTIL_N(tiny_round)(sp, ph, pl, ep, 0));
+	/* both with their highest bit at 125: P from bit 104 or 105, C from bit 52 */
+	top = ph >> 41 ? 105 : 104;
+	k = 125 - top;
+	ph = ph << k | pl >> (64 - k);
+	pl <<= k;
+	ep -= k;
+	{
+		uint64_t mc = CTIL_N(tiny_unpack)(c, &ec);
+		chh = mc << 9;
+		cl = 0;
+		ec -= 73;
+	}
+	sc = c & sign;
+	/* the smaller exponent's value shifted to the larger's */
+	d = ep - ec;
+	if (d > 0)
+		CTIL_N(shr128s)(&chh, &cl, d, &sticky);
+	else if (d < 0) {
+		CTIL_N(shr128s)(&ph, &pl, -d, &sticky);
+		ep = ec;
+	}
+	if (sp == sc) {
+		/* the true sum is (P + C + a fraction where STICKY) 2^ep */
+		pl += cl;
+		ph += chh + (pl < cl);
+		return CTIL_N(bits_f64)(CTIL_N(tiny_round)(sp, ph, pl, ep, sticky));
+	}
+	{
+		/* the larger magnitude less the smaller; a shifted part's lost bits borrow one unit, kept as sticky */
+		int pbig = ph > chh || (ph == chh && pl >= cl);
+		uint64_t gh = pbig ? ph : chh, gl = pbig ? pl : cl, sh = pbig ? chh : ph, sl = pbig ? cl : pl;
+		uint64_t rl = gl - sl, rh = gh - sh - (gl < sl);
+		if (sticky)
+			rh -= rl == 0, rl -= 1;
+		if (rh == 0 && rl == 0 && !sticky)
+			return 0.0; /* an exact zero sum of two signs is +0 in round to nearest */
+		return CTIL_N(bits_f64)(CTIL_N(tiny_round)(pbig ? sp : sc, rh, rl, ep, sticky));
+	}
+}
+
+/* is the PC result R of finite nonzero A op B (* or /) one the store may round twice: under 2^-1021? */
+CTIL_INLINE int CTIL_N(tiny_p)(uint64_t a, uint64_t b, double r)
+{
+	uint64_t ma = a & ~(UINT64_C(1) << 63), mb = b & ~(UINT64_C(1) << 63), inf = UINT64_C(0x7FF0000000000000);
+	return ma != 0 && mb != 0 && ma < inf && mb < inf && fabs(r) < 0x1p-1021;
+}
+#else
+CTIL_INLINE float CTIL_N(rf32)(float v) { return v; }
+CTIL_INLINE double CTIL_N(rf64)(double v) { return v; }
+CTIL_INLINE void CTIL_N(fpu_init)(void) {}
+CTIL_INLINE int CTIL_N(tiny_p)(uint64_t a, uint64_t b, double r) { return (void)a, (void)b, (void)r, 0; }
+CTIL_INLINE uint64_t CTIL_N(tiny64)(uint64_t a, uint64_t b, int mul) { return (void)a, (void)b, (void)mul, 0; }
+#define CTIL_XFMA fma
+#endif
+#if CTIL_X87
+#define CTIL_XFMA CTIL_N(xfma)
+#endif
+
 /* ---- the IEEE primitives in round to nearest even (src/core/float.lisp) -----
  * (fadd :f32 :rne a b) is CTIL_N(fadd32)(a, b): the host operation on the
  * bits; a NaN result is the kit's default NaN (sign 0, the quiet bit only),
@@ -346,19 +580,24 @@ CTIL_INLINE uint64_t CTIL_N(fres64)(double d)
 	return d != d ? UINT64_C(0x7FF8000000000000) : CTIL_N(f64_bits)(d);
 }
 
-#define CTIL_IEEE_BIN(name, op)                                                                     \
+/* TINY: 1 for a product, 0 for a quotient, the x87's tiny results made again (CTIL_N(tiny64)); -1 for a
+   sum or a difference, whose tiny results are exact */
+#define CTIL_IEEE_BIN(name, op, tiny)                                                               \
 	CTIL_INLINE uint32_t CTIL_N(name##32)(uint32_t a, uint32_t b)                               \
 	{                                                                                           \
-		return CTIL_N(fres32)(CTIL_N(bits_f32)(a) op CTIL_N(bits_f32)(b));                  \
+		return CTIL_N(fres32)(CTIL_N(rf32)(CTIL_N(bits_f32)(a) op CTIL_N(bits_f32)(b)));    \
 	}                                                                                           \
 	CTIL_INLINE uint64_t CTIL_N(name##64)(uint64_t a, uint64_t b)                               \
 	{                                                                                           \
-		return CTIL_N(fres64)(CTIL_N(bits_f64)(a) op CTIL_N(bits_f64)(b));                  \
+		double r = CTIL_N(bits_f64)(a) op CTIL_N(bits_f64)(b);                              \
+		if (CTIL_X87 && (tiny) >= 0 && CTIL_N(tiny_p)(a, b, r))                             \
+			return CTIL_N(tiny64)(a, b, (tiny));                                        \
+		return CTIL_N(fres64)(CTIL_N(rf64)(r));                                             \
 	}
-CTIL_IEEE_BIN(fadd, +)
-CTIL_IEEE_BIN(fsub, -)
-CTIL_IEEE_BIN(fmul, *)
-CTIL_IEEE_BIN(fdiv, /)
+CTIL_IEEE_BIN(fadd, +, -1)
+CTIL_IEEE_BIN(fsub, -, -1)
+CTIL_IEEE_BIN(fmul, *, 1)
+CTIL_IEEE_BIN(fdiv, /, 0)
 #undef CTIL_IEEE_BIN
 
 #define CTIL_IEEE_CMP(name, test)                                                                   \
@@ -378,17 +617,17 @@ CTIL_IEEE_CMP(fle, islessequal(x, y))
 CTIL_IEEE_CMP(funord, isunordered(x, y))
 #undef CTIL_IEEE_CMP
 
-CTIL_INLINE uint32_t CTIL_N(fsqrt32)(uint32_t a) { return CTIL_N(fres32)(sqrtf(CTIL_N(bits_f32)(a))); }
-CTIL_INLINE uint64_t CTIL_N(fsqrt64)(uint64_t a) { return CTIL_N(fres64)(sqrt(CTIL_N(bits_f64)(a))); }
+CTIL_INLINE uint32_t CTIL_N(fsqrt32)(uint32_t a) { return CTIL_N(fres32)(CTIL_N(rf32)(sqrtf(CTIL_N(bits_f32)(a)))); }
+CTIL_INLINE uint64_t CTIL_N(fsqrt64)(uint64_t a) { return CTIL_N(fres64)(CTIL_N(rf64)(sqrt(CTIL_N(bits_f64)(a)))); }
 CTIL_INLINE uint32_t CTIL_N(ffma32)(uint32_t a, uint32_t b, uint32_t c)
 {
-	return CTIL_N(fres32)(fmaf(CTIL_N(bits_f32)(a), CTIL_N(bits_f32)(b), CTIL_N(bits_f32)(c)));
+	return CTIL_N(fres32)(CTIL_N(rf32)(fmaf(CTIL_N(bits_f32)(a), CTIL_N(bits_f32)(b), CTIL_N(bits_f32)(c))));
 }
 CTIL_INLINE uint64_t CTIL_N(ffma64)(uint64_t a, uint64_t b, uint64_t c)
 {
-	return CTIL_N(fres64)(fma(CTIL_N(bits_f64)(a), CTIL_N(bits_f64)(b), CTIL_N(bits_f64)(c)));
+	return CTIL_N(fres64)(CTIL_N(rf64)(CTIL_XFMA(CTIL_N(bits_f64)(a), CTIL_N(bits_f64)(b), CTIL_N(bits_f64)(c))));
 }
-CTIL_INLINE uint32_t CTIL_N(fcvt32_64)(uint64_t a) { return CTIL_N(fres32)((float)CTIL_N(bits_f64)(a)); }
+CTIL_INLINE uint32_t CTIL_N(fcvt32_64)(uint64_t a) { return CTIL_N(fres32)(CTIL_N(rf32)(CTIL_N(bits_f64)(a))); }
 CTIL_INLINE uint64_t CTIL_N(fcvt64_32)(uint32_t a) { return CTIL_N(fres64)((double)CTIL_N(bits_f32)(a)); }
 /* ---- fadd, fsub, fmul, ffma, fdiv and fsqrt in any rounding mode but :rna --------
  * From the round to nearest even result s of the host operation and the sign
@@ -411,6 +650,9 @@ CTIL_INLINE uint64_t CTIL_N(fcvt64_32)(uint32_t a) { return CTIL_N(fres64)((doub
  * bounds no result is tiny nor overflows, so the flags are the same with
  * tininess detected before or after rounding. rm is the mode's code (0 rne,
  * 2 rtz, 3 rup, 4 rdn); 1 (rna) and above 4 answer 0. */
+
+/* a result of W bits rounded to its type (the x87: CTIL_N(rf32), CTIL_N(rf64)) */
+#define CTIL_FR(W, e) CTIL_N(rf##W)(e)
 
 /* s (finite, nonzero when e is, under the largest finite value in
    magnitude) moved one ulp toward the sign of e where the mode rounds that way */
@@ -442,7 +684,7 @@ CTIL_INLINE uint64_t CTIL_N(fcvt64_32)(uint32_t a) { return CTIL_N(fres64)((doub
 	CTIL_FDIR_NAN(W, U, SIGN, INF, QUIET)                                                       \
 	CTIL_INLINE int CTIL_N(fdir_add##W)(U a, U b, uint64_t rm, U *r, uint8_t *f)                 \
 	{                                                                                           \
-		T x = CTIL_N(bits_f##W)(a), y = CTIL_N(bits_f##W)(b), s = x + y, z, e;              \
+		T x = CTIL_N(bits_f##W)(a), y = CTIL_N(bits_f##W)(b), s = CTIL_FR(W, x + y), z, e;              \
 		U sb = CTIL_N(f##W##_bits)(s), m = sb & ~SIGN;                                      \
 		if (rm == 1 || rm > 4)                                                              \
 			return 0;                                                                   \
@@ -461,11 +703,11 @@ CTIL_INLINE uint64_t CTIL_N(fcvt64_32)(uint32_t a) { return CTIL_N(fres64)((doub
 		}                                                                                   \
 		/* Fast2Sum, the larger magnitude first: e = x + y - s exactly */                  \
 		if ((a & ~SIGN) >= (b & ~SIGN)) {                                                   \
-			z = s - x;                                                                  \
-			e = y - z;                                                                  \
+			z = CTIL_FR(W, s - x);                                                      \
+			e = CTIL_FR(W, y - z);                                                                  \
 		} else {                                                                            \
-			z = s - y;                                                                  \
-			e = x - z;                                                                  \
+			z = CTIL_FR(W, s - y);                                                      \
+			e = CTIL_FR(W, x - z);                                                                  \
 		}                                                                                   \
 		/* an exact zero sum is -0 toward -infinity unless both operands are +0 */          \
 		if (m == 0 && e == 0 && rm == 4)                                                    \
@@ -480,7 +722,7 @@ CTIL_INLINE uint64_t CTIL_N(fcvt64_32)(uint32_t a) { return CTIL_N(fres64)((doub
 	}                                                                                           \
 	CTIL_INLINE int CTIL_N(fdir_mul##W)(U a, U b, uint64_t rm, U *r, uint8_t *f)                 \
 	{                                                                                           \
-		T x = CTIL_N(bits_f##W)(a), y = CTIL_N(bits_f##W)(b), s = x * y, e;                 \
+		T x = CTIL_N(bits_f##W)(a), y = CTIL_N(bits_f##W)(b), s = CTIL_FR(W, x * y), e;                 \
 		U sb = CTIL_N(f##W##_bits)(s), m = sb & ~SIGN;                                      \
 		if (rm == 1 || rm > 4)                                                              \
 			return 0;                                                                   \
@@ -497,7 +739,7 @@ CTIL_INLINE uint64_t CTIL_N(fcvt64_32)(uint32_t a) { return CTIL_N(fres64)((doub
 		}                                                                                   \
 		if (m < LOW || m >= MAXB)                                                           \
 			return 0;                                                                   \
-		e = FMA(x, y, -s);                                                                  \
+		e = CTIL_FR(W, FMA(x, y, -s));                                                                \
 		*r = CTIL_N(fdir_step##W)(sb, e, rm);                                               \
 		*f = e != 0 ? 16 : 0;                                                               \
 		return 1;                                                                           \
@@ -505,7 +747,7 @@ CTIL_INLINE uint64_t CTIL_N(fcvt64_32)(uint32_t a) { return CTIL_N(fres64)((doub
 	CTIL_INLINE int CTIL_N(fdir_fma##W)(U a, U b, U c, uint64_t rm, U *r, uint8_t *f)            \
 	{                                                                                           \
 		T x = CTIL_N(bits_f##W)(a), y = CTIL_N(bits_f##W)(b), z = CTIL_N(bits_f##W)(c);     \
-		T s = FMA(x, y, z), ph, pl, a1, a2, t, b1, b2, e;                                    \
+		T s = CTIL_FR(W, FMA(x, y, z)), ph, pl, a1, a2, t, b1, b2, e;                                    \
 		U sb = CTIL_N(f##W##_bits)(s), m = sb & ~SIGN, mp;                                  \
 		if (rm == 1 || rm > 4)                                                              \
 			return 0;                                                                   \
@@ -527,7 +769,7 @@ CTIL_INLINE uint64_t CTIL_N(fcvt64_32)(uint32_t a) { return CTIL_N(fres64)((doub
 			*f = 0;                                                                     \
 			return 1;                                                                   \
 		}                                                                                   \
-		ph = x * y;                                                                         \
+		ph = CTIL_FR(W, x * y);                                                                       \
 		mp = CTIL_N(f##W##_bits)(ph) & ~SIGN;                                               \
 		if (mp < LOW || mp > HIGH || (c & ~SIGN) > HIGH)                                    \
 			return 0;                                                                   \
@@ -543,13 +785,13 @@ CTIL_INLINE uint64_t CTIL_N(fcvt64_32)(uint32_t a) { return CTIL_N(fres64)((doub
 			return 0;                                                                   \
 		/* ErrFma: x * y = ph + pl, c + pl = a1 + a2 and ph + a1 = b1 + b2 (2Sum); */      \
 		/* x * y + c - s = ((b1 - s) + b2) + a2, the inner sum exact */                     \
-		pl = FMA(x, y, -ph);                                                                \
-		a1 = z + pl;                                                                        \
-		t = a1 - z;                                                                         \
-		a2 = (z - (a1 - t)) + (pl - t);                                                     \
-		b1 = ph + a1;                                                                       \
-		t = b1 - ph;                                                                        \
-		b2 = (ph - (b1 - t)) + (a1 - t);                                                    \
+		pl = CTIL_FR(W, FMA(x, y, -ph));                                                              \
+		a1 = CTIL_FR(W, z + pl);                                                                      \
+		t = CTIL_FR(W, a1 - z);                                                                       \
+		a2 = CTIL_FR(W, CTIL_FR(W, z - CTIL_FR(W, a1 - t)) + CTIL_FR(W, pl - t));                                                   \
+		b1 = CTIL_FR(W, ph + a1);                                                                     \
+		t = CTIL_FR(W, b1 - ph);                                                                      \
+		b2 = CTIL_FR(W, CTIL_FR(W, ph - CTIL_FR(W, b1 - t)) + CTIL_FR(W, a1 - t));                                                  \
 		/* the theorem's other bounds: a1 0 or from 2^(emin+1), b1 0 or from 2^(emin+2) */ \
 		mp = CTIL_N(f##W##_bits)(a1) & ~SIGN;                                               \
 		if (mp != 0 && mp < LOW1)                                                           \
@@ -557,7 +799,7 @@ CTIL_INLINE uint64_t CTIL_N(fcvt64_32)(uint32_t a) { return CTIL_N(fres64)((doub
 		mp = CTIL_N(f##W##_bits)(b1) & ~SIGN;                                               \
 		if (mp != 0 && mp < LOW2)                                                           \
 			return 0;                                                                   \
-		e = ((b1 - s) + b2) + a2;                                                           \
+		e = CTIL_FR(W, CTIL_FR(W, CTIL_FR(W, b1 - s) + b2) + a2);                                                         \
 		*r = CTIL_N(fdir_step##W)(sb, e, rm);                                               \
 		*f = e != 0 ? 16 : 0;                                                               \
 		return 1;                                                                           \
@@ -568,7 +810,7 @@ CTIL_INLINE uint64_t CTIL_N(fcvt64_32)(uint32_t a) { return CTIL_N(fres64)((doub
 	/* e(q) + e(b) >= emin + p - 1 */                                                         \
 	CTIL_INLINE int CTIL_N(fdir_div##W)(U a, U b, uint64_t rm, U *r, uint8_t *f)                 \
 	{                                                                                           \
-		T x = CTIL_N(bits_f##W)(a), y = CTIL_N(bits_f##W)(b), s = x / y, e;                 \
+		T x = CTIL_N(bits_f##W)(a), y = CTIL_N(bits_f##W)(b), s = CTIL_FR(W, x / y), e;                 \
 		U sb = CTIL_N(f##W##_bits)(s), m = sb & ~SIGN, ma = a & ~SIGN, mb = b & ~SIGN;      \
 		if (rm == 1 || rm > 4)                                                              \
 			return 0;                                                                   \
@@ -585,7 +827,7 @@ CTIL_INLINE uint64_t CTIL_N(fcvt64_32)(uint32_t a) { return CTIL_N(fres64)((doub
 		}                                                                                   \
 		if (m < LOW || m >= MAXB || mb < NORM || (m >> M) + (mb >> M) < EB)                 \
 			return 0;                                                                   \
-		e = FMA(-s, y, x);                                                                  \
+		e = CTIL_FR(W, FMA(-s, y, x));                                                                \
 		if (b & SIGN)                                                                       \
 			e = -e;                                                                     \
 		*r = CTIL_N(fdir_step##W)(sb, e, rm);                                               \
@@ -595,7 +837,7 @@ CTIL_INLINE uint64_t CTIL_N(fcvt64_32)(uint32_t a) { return CTIL_N(fres64)((doub
 	/* sqrt(a) - s has the sign of a - s * s, a float for a from 2^(emin + p) */               \
 	CTIL_INLINE int CTIL_N(fdir_sqrt##W)(U a, uint64_t rm, U *r, uint8_t *f)                     \
 	{                                                                                           \
-		T x = CTIL_N(bits_f##W)(a), s = SQRT(x), e;                                         \
+		T x = CTIL_N(bits_f##W)(a), s = CTIL_FR(W, SQRT(x)), e;                                         \
 		U sb = CTIL_N(f##W##_bits)(s), ma = a & ~SIGN;                                      \
 		if (rm == 1 || rm > 4)                                                              \
 			return 0;                                                                   \
@@ -611,7 +853,7 @@ CTIL_INLINE uint64_t CTIL_N(fcvt64_32)(uint32_t a) { return CTIL_N(fres64)((doub
 		}                                                                                   \
 		if (ma < LOW)                                                                       \
 			return 0;                                                                   \
-		e = FMA(-s, s, x);                                                                  \
+		e = CTIL_FR(W, FMA(-s, s, x));                                                                \
 		*r = CTIL_N(fdir_step##W)(sb, e, rm);                                               \
 		*f = e != 0 ? 16 : 0;                                                               \
 		return 1;                                                                           \
@@ -619,18 +861,48 @@ CTIL_INLINE uint64_t CTIL_N(fcvt64_32)(uint32_t a) { return CTIL_N(fres64)((doub
 CTIL_FDIR(32, uint32_t, float, fmaf, sqrtf, UINT32_C(0x80000000), UINT32_C(0x7F800000), UINT32_C(0x00400000),
 	  UINT32_C(0x0C800000), UINT32_C(0x01000000), UINT32_C(0x01800000), UINT32_C(0x7E800000),
 	  UINT32_C(0x7F7FFFFF), UINT32_C(0x00800000), 23, 151)
-CTIL_FDIR(64, uint64_t, double, fma, sqrt, UINT64_C(0x8000000000000000), UINT64_C(0x7FF0000000000000),
+CTIL_FDIR(64, uint64_t, double, CTIL_XFMA, sqrt, UINT64_C(0x8000000000000000), UINT64_C(0x7FF0000000000000),
 	  UINT64_C(0x0008000000000000), UINT64_C(0x0360000000000000), UINT64_C(0x0020000000000000),
 	  UINT64_C(0x0030000000000000), UINT64_C(0x7FD0000000000000), UINT64_C(0x7FEFFFFFFFFFFFFF),
 	  UINT64_C(0x0010000000000000), 52, 1076)
 #undef CTIL_FDIR
 #undef CTIL_FDIR_NAN
 #undef CTIL_FDIR_STEP
+#undef CTIL_FR
 
-CTIL_INLINE uint32_t CTIL_N(f32_from_s64)(int64_t i) { return CTIL_N(f32_bits)((float)i); }
-CTIL_INLINE uint32_t CTIL_N(f32_from_u64)(uint64_t i) { return CTIL_N(f32_bits)((float)i); }
-CTIL_INLINE uint64_t CTIL_N(f64_from_s64)(int64_t i) { return CTIL_N(f64_bits)((double)i); }
-CTIL_INLINE uint64_t CTIL_N(f64_from_u64)(uint64_t i) { return CTIL_N(f64_bits)((double)i); }
+CTIL_INLINE uint32_t CTIL_N(f32_from_s64)(int64_t i) { return CTIL_N(f32_bits)(CTIL_N(rf32)((float)i)); }
+CTIL_INLINE uint64_t CTIL_N(f64_from_s64)(int64_t i) { return CTIL_N(f64_bits)(CTIL_N(rf64)((double)i)); }
+/* on the x87, I from 2^63 as I / 2 with its lowest bit kept (a sticky bit under the result's last place,
+   which is 2^40 or 2^11 there), converted signed and doubled: one rounding */
+CTIL_INLINE uint32_t CTIL_N(f32_from_u64)(uint64_t i)
+{
+	if (CTIL_X87 && i >> 63)
+		return CTIL_N(f32_bits)(CTIL_N(rf32)(CTIL_N(rf32)((float)(int64_t)(i >> 1 | (i & 1))) * 2.0f));
+	return CTIL_N(f32_bits)(CTIL_N(rf32)((float)i));
+}
+CTIL_INLINE uint64_t CTIL_N(f64_from_u64)(uint64_t i)
+{
+	if (CTIL_X87 && i >> 63)
+		return CTIL_N(f64_bits)(CTIL_N(rf64)(CTIL_N(rf64)((double)(int64_t)(i >> 1 | (i & 1))) * 2.0));
+	return CTIL_N(f64_bits)(CTIL_N(rf64)((double)i));
+}
+/* a CL double product or quotient in the lowered C (lower.c's flt_arith): one rounding on the x87 too */
+CTIL_INLINE double CTIL_N(dmul)(double x, double y)
+{
+	double r = x * y;
+	uint64_t a = CTIL_N(f64_bits)(x), b = CTIL_N(f64_bits)(y);
+	if (CTIL_X87 && CTIL_N(tiny_p)(a, b, r))
+		return CTIL_N(bits_f64)(CTIL_N(tiny64)(a, b, 1));
+	return CTIL_N(rf64)(r);
+}
+CTIL_INLINE double CTIL_N(ddiv)(double x, double y)
+{
+	double r = x / y;
+	uint64_t a = CTIL_N(f64_bits)(x), b = CTIL_N(f64_bits)(y);
+	if (CTIL_X87 && CTIL_N(tiny_p)(a, b, r))
+		return CTIL_N(bits_f64)(CTIL_N(tiny64)(a, b, 0));
+	return CTIL_N(rf64)(r);
+}
 
 /* ---- 128-bit unsigned values (v128 and wide exact results) ------------ */
 

@@ -199,6 +199,13 @@ else()
     set(xspe_ps3_tests)
     set(xspe_ps3_late_tests)
 endif()
+# can the compiler build and run a 32-bit i486 program (the lower_*_i486 tests below, rec_vr4300_i486)?
+include(CheckCSourceRuns)
+set(CMAKE_REQUIRED_FLAGS "-m32 -march=i486")
+set(CMAKE_REQUIRED_LINK_OPTIONS -m32)
+check_c_source_runs("int main(void) { volatile double x = 1.0; return x * 3.0 == 3.0 ? 0 : 1; }" XSPE_HAVE_I486)
+unset(CMAKE_REQUIRED_FLAGS)
+unset(CMAKE_REQUIRED_LINK_OPTIONS)
 foreach(area lib ${xspe_test_areas} ${xspe_present_tests} ${xspe_ps3_tests} isel rec run ${xspe_ps3_late_tests} dev/rcnt sys/ps1 sys/ps2 sys/n64 sys/ps4 sys/ps5 sys/horizon sys/vita amberlith)
     if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${area}/tests.cmake)
         include(${CMAKE_CURRENT_SOURCE_DIR}/${area}/tests.cmake)
@@ -271,9 +278,36 @@ if(XSPE_MPFR_INCLUDE AND XSPE_MPFR_LIB AND XSPE_GMP_LIB)
     set_tests_properties(core_extdiff lower_extdiff PROPERTIES FIXTURES_REQUIRED ext_cases)
 endif()
 
+# One IEEE rounding per operation where the floats are the x87's (ctilrt.h, CTIL_X87): the cases that two
+# roundings get wrong (tests/lower/x87.lisp), lowered and run here and as a 32-bit i486 program; and the
+# programs of lower_fltdir and lower_fltdiff as i486 programs, against their golden files.
+xspe_lower_test(x87 ${XSPE_CORE} ${CMAKE_CURRENT_SOURCE_DIR}/lower/x87.lisp)
+if(XSPE_HAVE_I486)
+    string(REPLACE ";" "\\;" xspe_cc_i486 "-DCC=${CMAKE_C_COMPILER};-m32;-march=i486")
+    foreach(t x87 fltdir fltdiff)
+        if(t STREQUAL "x87")
+            set(in "${XSPE_CORE};${CMAKE_CURRENT_SOURCE_DIR}/lower/x87.lisp")
+        elseif(t STREQUAL "fltdir")
+            set(in "${XSPE_CORE};${xspe_tests}/core/fltdir.lisp")
+        else()
+            set(in "${XSPE_CORE};${flt_cases};${xspe_tests}/core/fltdiff.lisp")
+        endif()
+        add_test(NAME lower_${t}_i486
+            COMMAND ${CMAKE_COMMAND} -DCTIL=$<TARGET_FILE:ctil> -DPREFIX=${XSPE_PREFIX} ${xspe_cc_i486}
+                -DRT=${PROJECT_SOURCE_DIR}/tools/ctil/resolute -DOUT=${CMAKE_CURRENT_BINARY_DIR}/lower
+                "-DINPUT=${in}" -DNAME=${t}_i486 -DEXPECTED=${XSPE_GOLDEN_DIR}/lower_${t}.out
+                -P ${xspe_tests}/lowcmp.cmake)
+        set_tests_properties(lower_${t}_i486 PROPERTIES LABELS golden)
+    endforeach()
+    set_tests_properties(lower_fltdiff_i486 PROPERTIES FIXTURES_REQUIRED flt_cases)
+endif()
+
+# Programs for MS-DOS, run in 86Box (tests/dos/tests.cmake): registered only when 86Box and FreeDOS are given
+include(${xspe_tests}/dos/tests.cmake)
+
 # Guest memory on a 32-bit host (tools/ctil/resolute/unix/unix.h, XSPE_HOST_MEM): the window and the
 # regions layouts, built -m32 where the compiler can. The floats are SSE2's here (-msse2 -mfpmath=sse):
-# the x87 lowering of the IEEE primitives is not there yet (ctilrt.h), and this test is of memory only.
+# this test is of memory only (the x87's are lower_*_i486 above).
 include(CheckCSourceCompiles)
 set(CMAKE_REQUIRED_FLAGS "-m32 -msse2 -mfpmath=sse")
 set(CMAKE_REQUIRED_LINK_OPTIONS -m32)

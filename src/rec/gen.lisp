@@ -1,7 +1,7 @@
 ;;;; gen.lisp - emitters made from isel plans, at build time.
 ;;;; SPDX-License-Identifier: GPL-3.0-or-later
 ;;;;
-;;;; Nobody writes a guest -> x86-64 translation here. The isel (a pair's
+;;;; Nobody writes a guest -> x86-64 (or IA-32) translation here. The isel (a pair's
 ;;;; front-end, src/isel/<guest>x86.lisp) finds, for each guest
 ;;;; instruction it can cover, variants: each the cheapest plans of x86-64
 ;;;; forms for what the instruction writes (a GPR, a state slot, guest
@@ -44,7 +44,21 @@
 (eval-when (:compile-toplevel :load-toplevel :execute)
 
   (defun tile-of (op)
-    (or (isel::x86-tile-of op) (error "no x86 tile ~S" op)))
+    "the host's tile OP (the register map's :host: x86.lisp's or i386.lisp's)"
+    (or (funcall (find-symbol (if (rec-i386-p) "I386-TILE-OF" "X86-TILE-OF") :isel) op)
+        (error "no ~(~A~) tile ~S" (rec-host-key) op)))
+
+  (defun rec-find-form (name)
+    "the host's form NAME (read in any package), which the build's host CPU
+     runs: on IA-32 the build model has it (src/isa/i386/model.lisp)"
+    (if (rec-i386-p)
+        (let ((f (funcall (i386-sym "I386-FORM") (intern (symbol-name name) :isa.i386))))
+          (unless (and f (funcall (i386-sym "I386-FORM-IN-MODEL-P") f))
+            (error "the build's i386 model has no form ~S" name))
+          f)
+        (if (x86-form-host-p name)
+            (find-x86-form name)
+            (error "the build CPU cannot run ~S" name))))
 
   (defun gen-plan (plan kind want)
     "-> the forms emitting PLAN (a value of KIND), the variable holding its
@@ -79,15 +93,13 @@
                           v))))
                (form-call (name vals)
                  "FORM NAME with its operands (in the form's order) VALS"
-                 (let* ((form (if (x86-form-host-p name)
-                                  (find-x86-form name)
-                                  (error "the build CPU cannot run ~S" name)))
+                 (let* ((form (rec-find-form name))
                         (ops (x86f-operands form)))
                    (flet ((role (role)
                             (let ((i (or (position role ops :key #'second)
                                          (and (eq role :rm) (position :opreg ops :key #'second)))))
                               (if i (nth i vals) 0))))
-                     `(rec-x86 (x86-form-index ,name) ,(role :reg) ,(role :rm) ,(role :vvvv) ,(role :imm)))))
+                     `(rec-x86 (rec-form-exact ,name) ,(role :reg) ,(role :rm) ,(role :vvvv) ,(role :imm)))))
                (cc-node (p want)
                  "a flags pair (:cc producer consumer): the producer (CMP, TEST,
                   BT) on the first two operands, then SETcc and MOVZX r32,
@@ -127,9 +139,7 @@
                    (let* ((tile (tile-of (second p)))
                           (params (getf tile :params))
                           (args (loop for c in children for k in okinds collect (node c k 255)))
-                          (cform (if (x86-form-host-p consumer)
-                                     (find-x86-form consumer)
-                                     (error "~S: the build CPU cannot run ~S" (second p) consumer)))
+                          (cform (rec-find-form consumer))
                           (cops (x86f-operands cform))
                           (dest (find-if (lambda (o) (member (fifth o) '(:w :rw))) cops))
                           (cargs (loop for pn in (cddr params) for a in (cddr args) collect (cons pn a)))
@@ -150,7 +160,7 @@
                                 (cond ((null o) 0)
                                       ((eq o dest) r)
                                       (t (or (cdr (assoc (first o) cargs)) 0))))))
-                       (push `(rec-x86 (x86-form-index ,consumer) ,(role :reg) ,(role :rm) ,(role :vvvv) ,(role :imm))
+                       (push `(rec-x86 (rec-form-exact ,consumer) ,(role :reg) ,(role :rm) ,(role :vvvv) ,(role :imm))
                              forms))
                      (when out
                        (push `(setq ,out (rec-dest ,want 255 255 255)) forms)
@@ -172,7 +182,7 @@
                           (a (nth (position-if #'isel::x86-implicit-gpr-p params) args))
                           (b (nth (position-if-not #'isel::x86-implicit-gpr-p params) args))
                           (r (new-var 'u8)))
-                     (push `(setq ,r (rec-mul-high (x86-form-index ,form) ,want ,a ,b
+                     (push `(setq ,r (rec-mul-high (rec-form-exact ,form) ,want ,a ,b
                                                    ,(if (string= (symbol-name result) "RDX") 1 0)))
                            forms)
                      (loop for x in args for k in okinds
@@ -212,10 +222,8 @@
                              (params (getf tile :params))
                              (args (loop for c in children for k in okinds
                                          collect (node c k 255)))
-                             (form (if (x86-form-host-p name)
-                                       (find-x86-form name)
-                                       ;; isel selects none of these (hostcpu.lisp)
-                                       (error "~S: the build CPU cannot run ~S" op name)))
+                             ;; isel selects no form the host cannot run (hostcpu.lisp, the i386 model)
+                             (form (rec-find-form name))
                              (ops (x86f-operands form))
                              (mem (getf tile :mem))
                              (addr (and mem (nth (position 'isel::addr params) args)))
@@ -243,9 +251,9 @@
                                               (if i (nth i args) 0)))))))
                           (push (if mem
                                     ;; the r/m is the memory operand [membase + addr]
-                                    `(rec-x86-mem (x86-form-index ,name) ,(role :reg) ,addr
+                                    `(rec-x86-mem (rec-form-exact ,name) ,(role :reg) ,addr
                                                   ,(role :vvvv) ,(role :imm))
-                                    `(rec-x86 (x86-form-index ,name) ,(role :reg) ,(role :rm)
+                                    `(rec-x86 (rec-form-exact ,name) ,(role :reg) ,(role :rm)
                                               ,(role :vvvv) ,(role :imm)))
                                 forms))
                         ;; the operands' temporaries are free again
@@ -284,21 +292,28 @@
                    ((and (consp (second plan)) (eq (car (second plan)) :out)) (values (max need (+ held 3)) 1))
                    (t (values (max need (+ held 1)) 1)))))))
 
+  (defun then-write-p (w) (eq (caar w) :gpr-then))
+
   (defun writes-temps (writes)
     "the most scratch registers a variant's WRITES hold at once: each plan's
-     result is held until the commits"
-    (let ((need 0) (held 0))
+     result is held until the commits; a (:gpr-then ...) write's plan runs
+     after them"
+    (let ((need 0) (held 0) (then (remove-if-not #'then-write-p writes)) (writes (remove-if #'then-write-p writes)))
       (dolist (w (append (remove :store writes :key #'caar)
-                         (remove-if-not (lambda (w) (eq (caar w) :store)) writes))
-                 need)
+                         (remove-if-not (lambda (w) (eq (caar w) :store)) writes)))
         (let ((effect (eq (caar w) :store)))
           (multiple-value-bind (n h) (plan-temps (cdr w) (if effect :effect :i64))
-            (setq need (max need (+ held n)) held (+ held h)))))))
+            (setq need (max need (+ held n)) held (+ held h)))))
+      ;; the others' results stay taken (a temporary is dead at the
+      ;; instruction's end only)
+      (dolist (w then need)
+        (multiple-value-bind (n h) (plan-temps (cdr w) :i64)
+          (setq need (max need (+ held n)) held (+ held h))))))
 
   (defun target-leaf (target)
     "the leaf that reads TARGET's own value"
     (case (car target)
-      (:gpr (list :reg (second target)))
+      ((:gpr :gpr-then) (list :reg (second target)))
       (:slot (list :slot (second target)))
       (:fpr (list :fpr (second target)))
       (t nil)))
@@ -318,9 +333,13 @@
 
   (defun gen-variant (writes)
     "-> the forms that emit the variant's WRITES ((target . plan) ...), the
-     forms that count its registers, and its variables"
-    (let* ((single (and (= (length writes) 1) (eq (car (car (first writes))) :gpr)))
-           (order (append (remove :store writes :key #'caar) (remove-if-not (lambda (w) (eq (caar w) :store)) writes)))
+     forms that count its registers, and its variables. A (:gpr-then n)
+     write (a VR4300's high half from its new low half: src/isel/mipsi386.lisp)
+     is planned and committed after the others' commits"
+    (let* ((main (remove-if #'then-write-p writes))
+           (single (and (= (count :gpr main :key #'caar) 1) (null (remove :gpr (remove-if #'then-write-p main) :key #'caar))))
+           (order (append (remove :store main :key #'caar) (remove-if-not (lambda (w) (eq (caar w) :store)) main)
+                          (remove-if-not #'then-write-p writes)))
            (emit nil) (commit nil) (vars nil))
       (dolist (w order)
         (let* ((target (car w)) (plan (cdr w)) (effect (eq (car target) :store))
@@ -334,16 +353,20 @@
                 (setq forms (sublis alist forms) root (sublis alist root)
                       vars (append vars (mapcar (lambda (v) (cons (cdr (assoc (car v) alist)) (cdr v))) vs))))
               (let ((out (case (car target)
-                           (:gpr `((rec-gpr-out ,(second target) ,root)))
+                           ((:gpr :gpr-then) `((rec-gpr-out ,(second target) ,root)))
                            (:slot `((rec-state-out (rec-state-off ,(second target)) ,(third target) ,root)))
                            (:field `((rec-state-field-out (rec-state-off ,(second target)) ,(third target)
                                                           ,(fourth target) ,root ,(if (cc-root-p plan) 1 0))))
                            (:fpr `((rec-state-out (rec-fpr-off ,(second target)) 64 ,root)))
                            (t nil))))
-                (push (if same `(unless ,same ,@forms) `(progn ,@forms)) emit)
-                (when out (push (if same `(unless ,same ,@out) `(progn ,@out)) commit)))))))
+                (if (then-write-p w)
+                    ;; after every other commit: its plan reads them
+                    (progn (push (if same `(unless ,same ,@forms ,@out) `(progn ,@forms ,@out)) commit))
+                    (progn
+                      (push (if same `(unless ,same ,@forms) `(progn ,@forms)) emit)
+                      (when out (push (if same `(unless ,same ,@out) `(progn ,@out)) commit)))))))))
       (let ((gprs (remove-duplicates
-                   (append (loop for w in writes when (eq (caar w) :gpr) collect (second (car w)))
+                   (append (loop for w in writes when (member (caar w) '(:gpr :gpr-then)) collect (second (car w)))
                            (mapcan (lambda (w) (plan-gprs (cdr w))) writes)))))
         (values (append (nreverse emit) (nreverse commit))
                 `(,@(loop for w in writes

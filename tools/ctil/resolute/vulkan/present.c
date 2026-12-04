@@ -1068,6 +1068,9 @@ int32_t CTIL_N(host_vkp_open)(uint32_t width, uint32_t height, uint32_t mode)
 		fprintf(stderr, "present: no window (built without SDL3)\n");
 		return -2;
 	}
+	/* a display is there and a window is what the run asks for: this build has none to give */
+	if (mode == 0 && (getenv("DISPLAY") != NULL || getenv("WAYLAND_DISPLAY") != NULL))
+		return -5;
 #endif
 	memset(&app, 0, sizeof app);
 	app.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;

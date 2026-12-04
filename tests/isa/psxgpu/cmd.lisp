@@ -4,7 +4,9 @@
 ;;;; Each case states what [PSXSPX] says the GPU does ("GPU Memory Transfer
 ;;;; Commands": masking and rounding of fills and copies, wrapping; "GPU
 ;;;; Status Register"; "GPU Display Control Commands (GP1)") and prints what
-;;;; the description did; the golden file (tests/golden/psxgpu_cmd.out) is
+;;;; the description did. The texture page's bit 11 and GP1(09h) have the
+;;;; values of a console: each case of the gpu/gp0-e1 program of [PS1TESTS],
+;;;; whose log has "pass" for it. The golden file (tests/golden/psxgpu_cmd.out) is
 ;;;; checked against those statements by eye once and by the test since.
 
 (in-package :isa.psxgpu)
@@ -71,6 +73,25 @@
     (show "words of 40h 48h 50h 58h 60h 64h 68h 70h 7Ch" (mapcar #'gp0-words '(#x40000000 #x48000000 #x50000000 #x58000000
                                                                                #x60000000 #x64000000 #x68000000 #x70000000
                                                                                #x7C000000)))
+    ;; a texture page's bit 11 and GP1(09h): GPUSTAT's bits 0-10 and 15 (mask 87FFh) after each
+    ;; case of the console's program; a textured quad's page writes bits 0-8 and 15, not 9-10
+    (flet ((e1 (v) (cmds (logior #xE1000000 v)))
+           (allow (v) (gp1-write g (logior #x09000000 v)))
+           (quad (page) (cmds #x2C808080 0 0 (ash 32 16) (logior 255 (ash page 16)) 32 (ash 255 8)
+                              (logior 32 (ash 32 16)) (logior 255 (ash 255 8))))
+           (e1-bits () (logand (gpu-status g) #x87FF)))
+      (allow 0) (e1 0) (show "not allowed, E1h 000h (0)" (e1-bits))
+      (allow 0) (e1 #xFFF) (show "not allowed, E1h FFFh (7FF)" (e1-bits))
+      (allow 1) (e1 #xFFF) (show "allowed, E1h FFFh (87FF)" (e1-bits))
+      (allow 0) (e1 0) (quad #xFFFF) (show "not allowed, E1h 000h, a quad's page FFFFh (1FF)" (e1-bits))
+      (allow 1) (e1 0) (quad #xFFFF) (show "allowed, E1h 000h, a quad's page FFFFh (81FF)" (e1-bits))
+      (allow 1) (e1 #xFFF) (quad 0) (show "allowed, E1h FFFh, a quad's page 0000h (600)" (e1-bits))
+      (allow 0) (e1 #x800) (show "not allowed, E1h 800h: bit 15 (0)" (bit-at (gpu-status g) 15))
+      (allow 1) (e1 #x800) (show "allowed, E1h 800h: bit 15 (1)" (bit-at (gpu-status g) 15))
+      (allow 0) (show "then not allowed: bit 15 stays (1)" (bit-at (gpu-status g) 15))
+      (e1 0) (show "then E1h 000h: bit 15 (0)" (bit-at (gpu-status g) 15))
+      (allow 1) (gp1-write g 0) (e1 #x800) (show "allowed, GP1(00h), E1h 800h: still allowed, bit 15 (1)" (bit-at (gpu-status g) 15))
+      (allow 0) (e1 0))
     (show "words of 00h 01h 02h 1Fh 80h A0h C0h E1h E7h" (mapcar #'gp0-words '(0 #x01000000 #x02000000 #x1F000000 #x80000000
                                                                                #xA0000000 #xC0000000 #xE1000000 #xE7000000)))
     nil))

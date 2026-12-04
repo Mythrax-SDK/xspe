@@ -7,11 +7,12 @@
 ;;;;
 ;;;; A step: an interrupt the CPU can take is taken (vr4300-interrupt-p,
 ;;;; vr4300-take-interrupt: the MI's line is Cause.IP2, mi.lisp; Count's
-;;;; match IP7), else one instruction runs (vr4300-step; an exception it
-;;;; leaves in mips-exc is taken, vr4300-take-exception, and one that the
-;;;; description refuses, +exc-unsupported+, stops the run); then *CPI*
-;;;; PClocks pass: Count advances (vr4300-count), the RSP runs as many
-;;;; (sp.lisp), and the
+;;;; match IP7), else instructions run (CPU-STEPS: one, vr4300-step, or a
+;;;; recompiled block; an exception one leaves in mips-exc is taken,
+;;;; vr4300-take-exception, and one that the description refuses,
+;;;; +exc-unsupported+, stops the run); then *CPI* PClocks per instruction
+;;;; pass: Count advances (vr4300-count), the RSP runs as many (sp.lisp),
+;;;; and the
 ;;;; events due run (RUN-EVENTS), each with *NOW* at its own deadline, in
 ;;;; the order of their deadlines. The RDP runs when its list's end is
 ;;;; written (dp.lisp), from the CPU or the RSP.
@@ -73,6 +74,44 @@
   (setq *trace-left* (- *trace-left* 1))
   nil)
 
+(defun n64-exception (cpu)
+  "take the exception the CPU's last instruction left in mips-exc, if any"
+  (declare (type mips cpu))
+  (when (/= (mips-exc cpu) 0)
+    (vr4300-take-exception cpu)
+    ;; a thing the CPU's description refuses (said, src/isa/mips/README.md): a fault
+    (when (= (mips-exc cpu) +exc-unsupported+) (setq *n64-stop* 3)))
+  nil)
+
+;; The instructions at the pc: at most (N64-BUDGET cpu CPI) of them, each
+;; exception taken -> how many ran. The interpreter steps one; the recompiler
+;; (src/rec/mipsi386.lisp, loaded after this) redefines it to run a block,
+;; which ends at the first exception.
+(defun cpu-steps (cpu cpi)
+  (declare (type mips cpu) (type u32 cpi) (ignore cpi))
+  (vr4300-step cpu)
+  (n64-exception cpu)
+  1)
+
+(defun n64-budget (cpu cpi)
+  "the instructions the CPU may run before something it would see happens:
+   the next event, Count's match with Compare (IP7), the limits, a trace"
+  (declare (type mips cpu) (type u32 cpi))
+  (let* ((cycles (if (> *next-event* *now*) (- *next-event* *now*) 1))
+         (n (if (= cpi 1) cycles (ceiling cycles cpi)))
+         ;; Count is half the PClocks (vr4300-count): the cycles to its match
+         (old (wrap 32 (ash (mips-cycles cpu) -1)))
+         (to (wrap 32 (- (aref (mips-cop0 cpu) 11) old))))
+    (declare (type u64 cycles n) (type u32 old to))
+    (when (/= to 0)
+      (let ((c (- (* 2 to) (logand (mips-cycles cpu) 1))))
+        (declare (type u64 c))
+        (setq n (min n (max 1 (if (= cpi 1) c (ceiling c cpi)))))))
+    (when (/= *insn-limit* 0)
+      (setq n (min n (if (> *insn-limit* *insns*) (- *insn-limit* *insns*) 1))))
+    (when (/= *trace-left* 0) (setq n 1))
+    (max 1 (min n #xFFFF))))
+
 (defun n64-run ()
   "run the machine until a limit (*FRAME-LIMIT*, *INSN-LIMIT*): *N64-STOP* then says why"
   (let ((cpu *cpu*) (cpi *cpi*))
@@ -80,17 +119,15 @@
     (loop
       (when (/= *n64-stop* 0) (return))
       (when (and (/= *trace-left* 0) (>= *insns* *trace-at*)) (trace-line cpu))
-      (if (vr4300-interrupt-p cpu)
-          (vr4300-take-interrupt cpu)
-          (progn
-            (vr4300-step cpu)
-            (when (/= (mips-exc cpu) 0)
-              (vr4300-take-exception cpu)
-              ;; a thing the CPU's description refuses (said, src/isa/mips/README.md): a fault
-              (when (= (mips-exc cpu) +exc-unsupported+) (setq *n64-stop* 3)))))
-      (vr4300-count cpu cpi)
-      (rsp-advance cpi)
-      (setq *now* (+ *now* cpi) *insns* (+ *insns* 1))
+      (let ((n 1))
+        (declare (type u32 n))
+        (if (vr4300-interrupt-p cpu)
+            (vr4300-take-interrupt cpu)
+            (setq n (cpu-steps cpu cpi)))
+        ;; the time the N instructions took: Count, the RSP in step, the events
+        (vr4300-count cpu (* n cpi))
+        (rsp-advance (* n cpi))
+        (setq *now* (+ *now* (* n cpi)) *insns* (+ *insns* n)))
       (when (>= *now* *next-event*)
         (run-events)
         (n64-limits))

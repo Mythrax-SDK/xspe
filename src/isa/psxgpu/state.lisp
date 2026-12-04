@@ -23,6 +23,8 @@
 ;;;;   window   GP0(E2h)'s bits as written (GP1(10h) reads them back)
 ;;;;   disp-*   the display: start in VRAM, horizontal and vertical ranges,
 ;;;;            the mode word of GP1(08h)
+;;;;   y2-allow GP1(09h)'s bit 0: a texture page's bit 11 (the page's Y base
+;;;;            2) reaches GPUSTAT.15 only while it is 1; GP1(00h) keeps it
 ;;;;   irq      1 while IRQ1 (GP0(1Fh)) is set; the machine's interrupt
 ;;;;            controller reads and acknowledges it
 ;;;;   draws pixels flips  counters: primitives drawn, pixels written,
@@ -62,6 +64,7 @@
   (disp-x 0 :type u16) (disp-y 0 :type u16)
   (hr1 #x200 :type u16) (hr2 #xC00 :type u16) (vr1 #x10 :type u16) (vr2 #x100 :type u16)
   (dmode 0 :type u32)
+  (y2-allow 0 :type u8)
   (irq 0 :type u8)
   (draws 0 :type u64) (pixels 0 :type u64) (flips 0 :type u64))
 

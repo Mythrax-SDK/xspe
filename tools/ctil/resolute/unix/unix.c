@@ -1721,6 +1721,8 @@ static __thread uint32_t sched_self_1; /* the who + 1, 0: the run loop */
 static void *sched_main(void *arg)
 {
 	sched_self_1 = (uint32_t)(uintptr_t)arg + 1u;
+	/* the x87's precision control is per thread (ctilrt.h) */
+	CTIL_N(fpu_init)();
 	CTIL_N(sched_thread)((uint32_t)(uintptr_t)arg);
 	return NULL;
 }

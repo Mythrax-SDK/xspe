@@ -73,5 +73,11 @@ vi1 reads 0 (false): refuted
 wide[a] = wide[b] when a = b: proved
 wide[a] = vi[a] (false): refuted
 a 16-bit vi register is below 2^16: proved
+eql of integers is =: proved
+eql of integers is = (false): refuted
 no ISA in scope: unsupported
+verify pc read: (WRAP 16 (+ PC (FUNCALL %STATE 'CORE::GPR CORE::RA)))
+split wide: (IF (= K 1) (:REG CORE::RA) (IF (= K 2) (:REG CORE::RB) (+ K (:REG CORE::RD))))
+split bit: (IF (= B 1) (:REG CORE::RA) (:REG CORE::RD))
+split bit-at: (IF (= (BIT-AT K 1) 1) (:REG CORE::RA) (:REG CORE::RD))
 [exit 0]

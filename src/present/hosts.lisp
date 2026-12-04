@@ -17,8 +17,9 @@
   (when *present-trace*
     (format t "vkp ~A~{ ~D~}~%" name args)))
 
-;; MODE 0: a window when a display is there (and the build has SDL3), else
-;; offscreen; 1: a window; 2: offscreen. -> 0, or a negative error
+;; MODE 0: a window when a display is there, else offscreen; 1: a window; 2:
+;; offscreen. -> 0, or a negative error: -5 for MODE 0 with a display there
+;; and a build without SDL3, which has no window to give
 (defhost host-vkp-open ((width u32) (height u32) (mode u32)) s32
   (setq *ref-images* 0)
   (present-ref-trace "open" width height mode)

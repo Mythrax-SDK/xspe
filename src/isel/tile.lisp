@@ -419,6 +419,8 @@
              (if (and lo (>= lo 0) (< hi (ash 1 (second x))))
                  (values lo hi)
                  (values 0 (1- (ash 1 (second x)))))))
+          ;; a bit, and a test as an integer
+          ((member (car x) '(bit-at b2i)) (values 0 1))
           ((and (member (car x) '(bit-field)) (integerp (fourth x)))
            (values 0 (1- (ash 1 (fourth x)))))
           ((and (eq (car x) 'ash) (integerp (third x)) (>= (third x) 0))
@@ -561,8 +563,13 @@
           (t (some #'static-test-of (cdr x)))))
 
   (defun static-assume (x test value)
-    "X with TEST known to be VALUE (t or nil)"
-    (let ((bit (and (consp test) (eq (car test) '=) (eql (third test) 1) (second test))))
+    "X with TEST known to be VALUE (t or nil); for a test (= b 1), b itself
+     is 1 when the test holds, and 0 when it does not only for a bit b (its
+     range 0 to 1): a wider b (a shift type of 0 to 4) is then any value but 1"
+    (let ((bit (and (consp test) (eq (car test) '=) (eql (third test) 1)
+                    (or value
+                        (multiple-value-bind (lo hi) (const-range (second test)) (and lo (= lo 0) (= hi 1))))
+                    (second test))))
       (labels ((walk (y)
                  (cond ((equal y test) value)
                        ((and bit (equal y bit)) (if value 1 0))

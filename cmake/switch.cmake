@@ -102,6 +102,22 @@ xspe_switch(interp VAR XSPE_MACHINE_INTERP
     DOC "the guests run in their interpreters only: the binary needs no isel pair and no recompiler onto the CPU host")
 xspe_switch(mips-bus VAR XSPE_MIPS_BUS
     DOC "the MIPS models' loads, stores and fetches go through the machine's memory map (src/isa/mips/bus.lisp)")
+# the platform the binary runs on: unix (a POSIX system) or dos (MS-DOS under the loader XSPE.COM,
+# tools/dosload; cmake/dosplat.cmake). DOS has no threads: a dos build carries the deterministic
+# scheduler alone, whatever the machine says.
+set(XSPE_PLATFORM unix CACHE STRING "the platform: unix, or dos (MS-DOS, XSPE_HOST=i386; cmake/dosplat.cmake)")
+set_property(CACHE XSPE_PLATFORM PROPERTY STRINGS unix dos)
+if(XSPE_PLATFORM STREQUAL "dos")
+    if(NOT XSPE_HOST STREQUAL "i386")
+        message(FATAL_ERROR "XSPE_PLATFORM=dos needs XSPE_HOST=i386 (and an XSPE_I386_MODEL of i486 or later), not ${XSPE_HOST}")
+    endif()
+    if(DEFINED CACHE{XSPE_THREADS_HOST} AND "$CACHE{XSPE_THREADS_HOST}")
+        message(FATAL_ERROR "XSPE_PLATFORM=dos has no host threads: -DXSPE_THREADS_HOST=OFF or leave it out")
+    endif()
+    set(XSPE_THREADS_HOST OFF)
+elseif(NOT XSPE_PLATFORM STREQUAL "unix")
+    message(FATAL_ERROR "XSPE_PLATFORM=${XSPE_PLATFORM}: unix or dos")
+endif()
 xspe_switch(threads-host VAR XSPE_THREADS_HOST
     DOC "the kit carries host threads, one machine lock for the HLE (src/sched/host.lisp): a run uses them unless --deterministic")
 xspe_switch(a64-cas VAR XSPE_A64_CAS DEFAULT ${XSPE_THREADS_HOST}

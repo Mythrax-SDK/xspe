@@ -1,0 +1,56 @@
+ok   no card: the reference: 0
+ok   pixels a row: 280
+ok   fbiInit2 buffer offset: 96
+ok   fbiInit1 video reset: 0
+ok   fbiInit0 VGA pass-through, resets off: 1
+ok   hSync: 2C00060
+ok   vSync: 20B0002
+ok   backPorch: 210030
+ok   videoDimensions: 1E0027F
+ok   dacData, the last word: 52E
+ok   clutData, entry 32: 20FFFFFF
+ok   front after the clear: 0
+ok   front buffer black: 0
+ok   back buffer black: 0
+ok   depth far: FFFF
+ok   rgb565 of #xFF800000: FC00
+ok   scale of 4 x 2: 2
+ok   front before the swap: still black: 0
+ok   front after the swap: 1
+ok   screen 0,0: F800
+ok   screen 1,0: F800
+ok   screen 2,0: 7E0
+ok   screen 3,0: 7E0
+ok   screen 4,0: 1F
+ok   screen 5,0: 1F
+ok   screen 6,0: FFFF
+ok   screen 7,0: FFFF
+ok   screen 0,1: F800
+ok   screen 1,1: F800
+ok   screen 2,1: 7E0
+ok   screen 3,1: 7E0
+ok   screen 4,1: 1F
+ok   screen 5,1: 1F
+ok   screen 6,1: FFFF
+ok   screen 7,1: FFFF
+ok   screen 0,2: 0
+ok   screen 1,2: 0
+ok   screen 2,2: FFFF
+ok   screen 3,2: FFFF
+ok   screen 4,2: F800
+ok   screen 5,2: F800
+ok   screen 6,2: 1F
+ok   screen 7,2: 1F
+ok   screen 0,3: 0
+ok   screen 1,3: 0
+ok   screen 2,3: FFFF
+ok   screen 3,3: FFFF
+ok   screen 4,3: F800
+ok   screen 5,3: F800
+ok   screen 6,3: 1F
+ok   screen 7,3: 1F
+ok   past the picture: 0
+ok   swaps: 1
+ok   fbiInit0 VGA pass-through off: 0
+0 failed
+[exit 0]

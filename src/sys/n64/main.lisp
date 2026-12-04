@@ -126,6 +126,11 @@
   (say 0 "ok frame " (udec *frames*) " insns " (udec *insns*) " pc " (hex (mips-pc *cpu*) 8)
        " rsp " (udec *rsp-insns*) " mi " (hex *mi-intr* 2) "/" (hex *mi-mask* 2)))
 
+;; the recompiler's counts (src/rec/mipsi386.lisp, REC-SUMMARY), in a build that has it
+(defmacro n64-rec-summary ()
+  (let ((f (and (find-package :rec) (find-symbol "REC-SUMMARY" :rec))))
+    (and f (fboundp f) `(,f))))
+
 (defun machine-summary (real-us)
   (declare (type u64 real-us))
   (when (= *opt-vi-shot* 1) (n64-vi-shot))
@@ -144,6 +149,7 @@
     (host-write-udec (if (= real-us 0) 0 (floor *insns* real-us)))
     (host-write-string " M instructions/s")
     (host-newline)
+    (n64-rec-summary)
     (say 2 "run: mi " (hex *mi-intr* 2) "/" (hex *mi-mask* 2) " sr " (hex (aref (mips-cop0 *cpu*) 12) 8)
          " cause " (hex (aref (mips-cop0 *cpu*) 13) 8))))
 

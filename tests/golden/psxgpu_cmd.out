@@ -24,5 +24,16 @@ GPUSTAT.24 after GP0(1Fh): 1
 after GP1(02h): 0
 words of 20h 24h 28h 2Ch 30h 34h 38h 3Ch: 4 7 5 9 6 9 8 C
 words of 40h 48h 50h 58h 60h 64h 68h 70h 7Ch: 3 2 4 2 3 4 2 2 3
+not allowed, E1h 000h (0): 0
+not allowed, E1h FFFh (7FF): 7FF
+allowed, E1h FFFh (87FF): 87FF
+not allowed, E1h 000h, a quad's page FFFFh (1FF): 1FF
+allowed, E1h 000h, a quad's page FFFFh (81FF): 81FF
+allowed, E1h FFFh, a quad's page 0000h (600): 600
+not allowed, E1h 800h: bit 15 (0): 0
+allowed, E1h 800h: bit 15 (1): 1
+then not allowed: bit 15 stays (1): 1
+then E1h 000h: bit 15 (0): 0
+allowed, GP1(00h), E1h 800h: still allowed, bit 15 (1): 1
 words of 00h 01h 02h 1Fh 80h A0h C0h E1h E7h: 1 1 3 1 4 3 3 1 1
 [exit 0]

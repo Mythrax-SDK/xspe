@@ -32,11 +32,17 @@
     nil))
 
 (defun gpu-set-texpage (gpu v)
-  "GP0(E1h) bits 0-8 (and a textured polygon's page): GPUSTAT 0-8, texture 0 (the page:
-   64-halfword steps across, 256 lines down; 4-bit, 8-bit indices or 15-bit texels) and the combine"
+  "GP0(E1h) bits 0-8 and 11 (and a textured polygon's page): GPUSTAT 0-8, texture 0 (the page:
+   64-halfword steps across, 256 lines down; 4-bit, 8-bit indices or 15-bit texels) and the combine.
+   Bit 11, the page's Y base 2, goes to GPUSTAT.15 (\"TBY2 ... ;GP0(E1h).11\"; a polygon's page:
+   \"Same as GP0(E1h).Bit11\") only while GP1(09h) allows it, else GPUSTAT.15 becomes 0: a console
+   shows both for GP0(E1h) and for a polygon's page ([PS1TESTS] gpu/gp0-e1). With GPUSTAT.15 set
+   a console with 1 MB of VRAM has no texture (\"textures disappearing\"): that is not described,
+   the page is drawn as with Y base 2 at 0"
   (declare (type gpu gpu) (type u32 v))
   (let ((gfx (gpu-gfx gpu)) (depth (logand (ash v -7) 3)))
-    (setf (gpu-stat gpu) (logior (logand (gpu-stat gpu) #xFFFFFE00) (logand v #x1FF)))
+    (setf (gpu-stat gpu) (logior (logand (gpu-stat gpu) #xFFFF7E00) (logand v #x1FF)
+                                 (ash (logand (bit-at v 11) (gpu-y2-allow gpu)) 15)))
     (setf (gs texture 0 kind) (gfx-code texture-kind d2)
           (gs texture 0 address) (+ (* 128 (logand v 15)) (* 2048 (ash (logand v #x10) 4)))
           (gs texture 0 layout) (gfx-code texture-layout linear) (gs texture 0 pitch) 2048
@@ -124,10 +130,10 @@
   `(setf (gs immediate ,i x) ,x (gs immediate ,i y) ,y (gs immediate ,i color) ,c
          (gs immediate ,i u) ,u (gs immediate ,i v) ,v))
 
-(defgp0 draw-mode "11100001 .......... flip:2 tbx2:1 dfe:1 dtd:1 tpf:2 abr:2 tby:1 tbx:4" ()
-  (:doc "GP0(E1h) Draw Mode setting (aka \"TPage\"): page, semi-transparency, depth, dither, drawing to the display area, texture disable")
+(defgp0 draw-mode "11100001 .......... flip:2 tby2:1 dfe:1 dtd:1 tpf:2 abr:2 tby:1 tbx:4" ()
+  (:doc "GP0(E1h) Draw Mode setting (aka \"TPage\"): page, semi-transparency, depth, dither, drawing to the display area, the page's Y base 2")
   (gpu-set-texpage cpu insn)
-  (setf (gpu-stat cpu) (logior (logand (gpu-stat cpu) #xFFFF79FF) (ash dtd 9) (ash dfe 10) (ash tbx2 15))))
+  (setf (gpu-stat cpu) (logior (logand (gpu-stat cpu) #xFFFFF9FF) (ash dtd 9) (ash dfe 10))))
 
 (defgp0 texture-window "11100010 .... oy:5 ox:5 my:5 mx:5" ()
   (:doc "GP0(E2h) Texture Window setting: mask and offset in 8-pixel steps")

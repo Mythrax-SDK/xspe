@@ -94,13 +94,16 @@ the model's `-march`). Its parts:
   (`src/lib/util.lisp`'s staging area).
 * no Vulkan: `tools/ctil/resolute/nogpu`, `--no-gpu` runs only.
 
-Not yet: the C of the IEEE primitives on the x87 (`ctilrt.h` refuses a
-compiler whose floats are the x87's: the i486, i586 and i686 models). The
-x87's forms must first be described (80-bit values, the precision and
-rounding control, FST to a width, FSCALE) so that the sequences for an
-IEEE single or double operation are found and proved, not written by hand.
-A binary built with `-msse2 -mfpmath=sse` (not one of the models) runs
-Vib-Ribbon with the golden frames.
+The C of the IEEE primitives on the x87 (a compiler without SSE2 math: the
+i486, i586 and i686 models) gives one IEEE rounding per operation
+(`ctilrt.h`, `CTIL_X87`): the precision control at 53 bits, each result
+stored at its type, and the products, quotients and fused multiply-adds of
+doubles whose result is tiny made in integers. Tests `lower_x87_i486`,
+`lower_fltdir_i486` and `lower_fltdiff_i486` run the programs as 32-bit
+i486 programs against the golden files of the 64-bit ones. The recompiled
+code's own float sequences (the x87's forms as tiles: 80-bit values, the
+precision and rounding control, FST to a width, FSCALE) are not described
+yet.
 
 ## MS-DOS
 

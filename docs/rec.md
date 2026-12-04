@@ -227,9 +227,9 @@ cost model), the interpreter being the lowered `ppu-step`:
 ## AArch32 (the PS Vita)
 
 Status: not complete. The Vita's default build interprets; a build with
-`-DXSPE_MACHINE_INTERP=OFF` has this recompiler. Its known gaps (wrong
-plans of mov-r-a1, a recompiled game run that is not the interpreter's)
-are in `src/sys/vita/README.md`, "Open items".
+`-DXSPE_MACHINE_INTERP=OFF` has this recompiler. Its known gap (a
+recompiled game run that is not the interpreter's) is in
+`src/sys/vita/README.md`, "Open items".
 
 The second guest: A32, T32 and T16 on one state (`src/isa/a32`), the pair
 `src/isel/a32x86.lisp` (the front, as the PowerPC's) and
@@ -265,6 +265,97 @@ thunks are addresses the loop dispatches before it runs a block, so their
 calls and the scheduler's thread switches (which copy the state struct)
 see an exact state, and a run gives the same instruction count as the
 interpreter.
+
+## The VR4300 on IA-32 (the N64)
+
+Status: not complete. The N64's default build interprets. An HLE build
+for an IA-32 host has this recompiler:
+
+```
+cmake -B build-n64r -DXSPE_MACHINE=n64 -DXSPE_HOST=i386 -DXSPE_I386_MODEL=i486 \
+      -DXSPE_MACHINE_INTERP=OFF -DCMAKE_BUILD_TYPE=Release
+```
+
+The third guest, and the first 32-bit host. There is no second back end:
+`src/rec` emits for the x86 family. The register map's `(:host :i386)`
+selects the 32-bit forms (`rec-form`: r/m64 gives r/m32, imm64 gives
+imm32), cdecl calls and 7 registers.
+
+| Part | Where |
+|---|---|
+| the pair: a register as two 32-bit halves, `(:reg g)` the low half and `(:reg (+ 32 g))` the high half | `src/isel/mipsi386.lisp`, "The VR4300: 64-bit registers in two halves" (`vr4300-split`) |
+| the fact "high = sign of low", proved per plan; then the high half is `SAR 31` of the new low half, a `(:gpr-then n)` write after the other commits | `vr4300-sext-p`, `gen.lisp` |
+| EBP the state; EBX ESI EDI three hot registers; EAX ECX EDX temporaries; no membase | `src/rec/mipsi386m.lisp` |
+| blocks of straight code at KSEG0/KSEG1 RDRAM addresses; an instruction that writes the pc, Status or the TLB, or that can raise, is outside a block | `src/rec/mipsi386.lisp`, `vr4300-outside-p` |
+| the run loop: a block when it fits in the budget (next event, Count = Compare, the limits), else one step | `cpu-steps`, `src/sys/n64/loop.lisp` |
+| code written in RDRAM (CPU, PI, SP DMA) drops the blocks that can hold it, per 256-byte line | `src/sys/n64/rdram.lisp`, `rec-code-check` |
+
+**The self-loop.** `J .` or `B .` with a NOP in its delay slot does
+nothing until an interrupt. The run loop runs an even number of its
+instructions at once: the budget, so Count, the events and the
+instruction count are those of stepping. This is a named recognition of
+an instruction pair (as [OPTN64] docs/cpu.md, "Function units": an idle
+exit). It is not a peephole: the result is the same state as stepping.
+
+**Deviations from the interpreter.** The RSP runs after a block, not
+between its instructions. An MMIO load in a block sees the devices as
+they were at the start of the block. Both are also true of [OPTN64].
+
+**Coverage.** The isel covers and proves 18 of 27 integer instructions
+(`isel_vr4300i386`): ADDU ADDIU SUBU AND OR XOR NOR ANDI ORI XORI LUI
+SLL SRL SLT SLTU SLTIU DSLL32 DSRA32. Of these, the emitters take 11:
+the plans of the others need more than 3 temporaries (the count is
+conservative). Not covered: SRA SLTI DADDU DADDIU DSUBU DSLL DSRL DSRA
+DSRL32. Trapping instructions (ADD, ADDI, SUB, DADD) do not split.
+
+**Tests.** `rec_vr4300_i486`: 40 random programs of 48 instructions,
+each run whole and then with small budgets, as i486 code
+(`-m32 -march=i486`): 80 of 80 end in the interpreter's state. Paper
+Mario, 300 frames, `--deterministic`: the same frame hashes and the same
+instruction count as the interpreter build.
+
+**Speed.** FreeBSD/32 build on the server's CPU, `--no-gpu
+--deterministic --no-audio`, 600 frames. [OPTN64] is its FreeBSD/32
+build (`~/.cache/optn64-b`), the same frames.
+
+| Game | xspe rec, ms/frame | [OPTN64], ms/frame | guest instructions in blocks / native / stepped (M) | self-loop (M) |
+|---|---|---|---|---|
+| Paper Mario | 13.7 | 2.6 | 27.3 / 7.9 / 56.8 | 1042 |
+| Mario Party | 3.7 | 2.3 | 30.4 / 10.3 / 25.5 | 1071 |
+| Ocarina of Time | 45.6 | 4.35 | 58.4 / 30.0 / 88.3 | 980 |
+| Smash Bros. | 60.7 | 6.3 | 59.4 / 27.9 / 76.9 | 804 |
+
+xspe does not beat [OPTN64]. The reasons, from `pmcstat -P instructions`
+(300 frames):
+
+1. The RDP. xspe's HLE build runs the RSP's microcode (LLE, 212 M RSP
+   instructions in Smash) and rasterizes each pixel (`rdp::shade-pixel`,
+   `walk-edges`): 45 % (PM) to 61 % (Smash) of the host instructions.
+   [OPTN64] runs the display lists in HLE (`core/hle/gfx.s`). This is
+   not the CPU's recompiler.
+2. The stepped instructions. A block ends before each branch, and the
+   loop steps the branch and its delay slot in the interpreter: 2 to 3
+   stepped for each block instruction. `vr4300-step` and the loop
+   (`n64-run`) are 48 % (PM) of the host instructions.
+3. Loads and stores call the interpreter (no host map yet).
+
+**Comparison with [OPTN64].** The techniques of [OPTN64] docs/cpu.md,
+and how xspe describes them:
+
+| Technique | [OPTN64] | xspe |
+|---|---|---|
+| guest r29/r30 in ESP/EBP | fixed by hand | the regmap's aliases; the choice is free (EBX ESI EDI now) |
+| lazy high words: a tag word, `cmove` at each 64-bit use | hand-written invariant; inexact for a 32-bit use of a 64-bit value | the fact "high = sign of low" proved per plan by SAT; exact always |
+| per-instruction templates (copy-and-patch) | `tools/mips.spec`, 27 variants per template | plans searched from the semantics and the i486 cost model; one emitter per instruction |
+| `alt` templates (`rs = rt`, `rt = 0`) | by hand | static fields in the plan search (`static-p`, `const-range`) |
+| fused `lui` + `addiu` / `ori` | `try_fuse` | not yet; a block-level plan of two instructions is describable (the pair's semantics composed) |
+| fused prologue / epilogue as PUSH / POP | `try_fuse` | not describable now: PUSH moves ESP, which is a guest register only in [OPTN64]'s map |
+| absolute loads at constant KSEG0 addresses | identity map at host 80000000h | not describable: xspe does not own the host's address space (a fixed host address is a host fact, not a machine fact); the host map (G4) gives `[table[va >> 12] + va]` |
+| function units, block chaining, `jr $ra` lookup inline | yes | not yet: blocks end at branches |
+| idle `beq $0,$0,.` | ends the slice | the self-loop recognition, named |
+| code tracking per 256-byte line | yes (`line_code`) | yes (`*code-lines*`) |
+| overflow traps, address errors | not modelled | modelled: those instructions stay in the interpreter |
+| x87 FPU | 53-bit control word | ctil's x87 lowering (one rounding); no FPU plans yet |
 
 ## Next
 

@@ -1,0 +1,77 @@
+vr4300 -> i386 (i486, cost model intel486), registers as 32-bit halves
+addu [3003] when (/= rd 0)
+  (gpr rd): (%1 add.r/m32.r32 (reg rs) (reg rt))
+  (gpr-then (+ 32 rd)): (%1 sar.r/m32.imm8 (reg rd) 31)
+addiu [3003] when (/= rt 0)
+  (gpr rt): (%1 add.r/m32.imm32 (reg rs) (wrap 32 (sext 16 imm)))
+  (gpr-then (+ 32 rt)): (%1 sar.r/m32.imm8 (reg rt) 31)
+subu [3003] when (/= rd 0)
+  (gpr rd): (%1 sub.r/m32.r32 (reg rs) (reg rt))
+  (gpr-then (+ 32 rd)): (%1 sar.r/m32.imm8 (reg rd) 31)
+and [2002] when (/= rd 0)
+  (gpr rd): (%1 and.r/m32.r32 (reg rs) (reg rt))
+  (gpr (+ 32 rd)): (%1 and.r/m32.r32 (reg (+ 32 rs)) (reg (+ 32 rt)))
+or [2002] when (/= rd 0)
+  (gpr rd): (%1 or.r/m32.r32 (reg rs) (reg rt))
+  (gpr (+ 32 rd)): (%1 or.r/m32.r32 (reg (+ 32 rs)) (reg (+ 32 rt)))
+xor [2002] when (/= rd 0)
+  (gpr rd): (%1 xor.r/m32.r32 (reg rs) (reg rt))
+  (gpr (+ 32 rd)): (%1 xor.r/m32.r32 (reg (+ 32 rs)) (reg (+ 32 rt)))
+nor [4004] when (/= rd 0)
+  (gpr rd): (%1 or.r/m32.r32 (reg rs) (reg rt)) (%2 not.r/m32 %1)
+  (gpr (+ 32 rd)): (%1 or.r/m32.r32 (reg (+ 32 rs)) (reg (+ 32 rt))) (%2 not.r/m32 %1)
+andi [3003] when (/= rt 0)
+  (gpr rt): (%1 and.r/m32.imm32 (reg rs) imm)
+  (gpr-then (+ 32 rt)): (%1 sar.r/m32.imm8 (reg rt) 31)
+ori [1001] when (/= rt 0)
+  (gpr rt): (%1 or.r/m32.imm32 (reg rs) imm)
+  (gpr (+ 32 rt)):
+xori [1001] when (/= rt 0)
+  (gpr rt): (%1 xor.r/m32.imm32 (reg rs) imm)
+  (gpr (+ 32 rt)):
+lui [3003] when (/= rt 0)
+  (gpr rt):
+  (gpr-then (+ 32 rt)): (%1 sar.r/m32.imm8 (reg rt) 31)
+sll [4004] when (/= rd 0)
+  (gpr rd): (%1 sal.r/m32.imm8 (reg rt) sa)
+  (gpr-then (+ 32 rd)): (%1 sar.r/m32.imm8 (reg rd) 31)
+srl [4004] when (/= rd 0)
+  (gpr rd): (%1 shr.r/m32.imm8 (reg rt) sa)
+  (gpr-then (+ 32 rd)): (%1 sar.r/m32.imm8 (reg rd) 31)
+slt [22022] when (/= rd 0)
+  (gpr rd): (%1 (cc cmp.r/m32.r32 setl.r/m8) (reg (+ 32 rs)) (reg (+ 32 rt))) (%2 (cc cmp.r/m32.r32 sete.r/m8) (reg (+ 32 rs)) (reg (+ 32 rt))) (%3 (cc cmp.r/m32.r32 setb.r/m8) (reg rs) (reg rt)) (%4 and.r/m32.r32 %2 %3) (%5 or.r/m32.r32 %1 %4)
+  (gpr-then (+ 32 rd)): (%1 sar.r/m32.imm8 (reg rd) 31)
+sltu [22022] when (/= rd 0)
+  (gpr rd): (%1 (cc cmp.r/m32.r32 setb.r/m8) (reg (+ 32 rs)) (reg (+ 32 rt))) (%2 (cc cmp.r/m32.r32 sete.r/m8) (reg (+ 32 rs)) (reg (+ 32 rt))) (%3 (cc cmp.r/m32.r32 setb.r/m8) (reg rs) (reg rt)) (%4 and.r/m32.r32 %2 %3) (%5 or.r/m32.r32 %1 %4)
+  (gpr-then (+ 32 rd)): (%1 sar.r/m32.imm8 (reg rd) 31)
+sltiu [24024] when (/= rt 0)
+  (gpr rt): (%1 (cc cmp.r/m32.r32 setb.r/m8) (reg (+ 32 rs)) (wrap 32 (ash (wrap 64 (sext 16 imm)) -32))) (%2 (cc cmp.r/m32.r32 sete.r/m8) (reg (+ 32 rs)) (wrap 32 (ash (wrap 64 (sext 16 imm)) -32))) (%3 (cc cmp.r/m32.imm32 setb.r/m8) (reg rs) (wrap 32 (sext 16 imm))) (%4 and.r/m32.r32 %2 %3) (%5 or.r/m32.r32 %1 %4)
+  (gpr-then (+ 32 rt)): (%1 sar.r/m32.imm8 (reg rt) 31)
+dsll32 [3003] when (/= rd 0)
+  (gpr rd):
+  (gpr (+ 32 rd)): (%1 sal.r/m32.imm8 (reg rt) (- (+ sa 32) 32))
+dsra32 [4004] when (/= rd 0)
+  (gpr rd): (%1 sar.r/m32.imm8 (reg (+ 32 rt)) (- (+ 32 (- (+ sa 32)))))
+  (gpr-then (+ 32 rd)): (%1 sar.r/m32.imm8 (reg rd) 31)
+vr4300: 27 instructions with one GPR result, 18 covered
+not covered: sra slti daddu daddiu dsubu dsll dsrl dsra dsrl32
+addu: proved
+addiu: proved
+subu: proved
+and: proved
+or: proved
+xor: proved
+nor: proved
+andi: proved
+ori: proved
+xori: proved
+lui: proved
+sll: proved
+srl: proved
+slt: proved
+sltu: proved
+sltiu: proved
+dsll32: proved
+dsra32: proved
+vr4300 -> i386 (i486), halves: 18 coverings, 18 proved, 0 refuted, 0 unknown, 0 unsupported
+[exit 0]

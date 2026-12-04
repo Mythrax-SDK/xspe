@@ -157,11 +157,15 @@
   (defun state-reads (x isa)
     "X with each read of ISA's state, (:reg f) (:rf F n) (:rf F) (:slot s)
      (:fpr n) (:flag F f [i]), a call (funcall %state name n) of the state
-     reader %STATE"
-    (let ((gpr (core::rf-name (gpr-file isa))))
+     reader %STATE; a read of the pc (DEFCONTROL's :pc place, which a
+     guest's address can read: AArch32's literal loads) the variable PC,
+     the sample's pc"
+    (let ((gpr (core::rf-name (gpr-file isa)))
+          (pc-place (getf (find-control isa nil) :pc)))
       (labels ((walk (y)
                  (cond ((atom y) y)
                        ((eq (car y) 'quote) y)
+                       ((and pc-place (equal y pc-place)) 'pc)
                        ((eq (car y) :reg) `(funcall %state ',gpr ,(walk (second y))))
                        ((eq (car y) :fpr) `(funcall %state :fpr ,(walk (second y))))
                        ((eq (car y) :slot) `(funcall %state ',(second y) 0))
