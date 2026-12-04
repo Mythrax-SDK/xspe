@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * cc: C source to the C bitcode of src/isa/cc.
+ * cc: C source to the C bitcode of src/isa/cbc.
  *
  *   source --pp.c--> tokens --parse.c--> the tree, with each expression's
  *   C type, over a target given at run time (struct cc_target)

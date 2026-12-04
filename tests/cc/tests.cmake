@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# tools/cc (-DXSPE_CC=ON), against golden files: the tree of a program of
+# tools/cc (-DXSPE_BUILD_CC=ON), against golden files: the tree of a program of
 # ours, a node a line with each expression's C type; a program it refuses;
 # and what each target decides (sizes, alignment, char, the types of the
 # built-in headers), one file a target.
-if(XSPE_CC AND TARGET xspe-cc)
+if(XSPE_BUILD_CC AND TARGET xspe-cc)
     set(cc_t ${CMAKE_CURRENT_LIST_DIR})
     function(xspe_cc_test name mode input)
         add_test(NAME ${name}

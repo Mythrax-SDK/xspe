@@ -237,7 +237,7 @@ src/rec           the recompiler (x86-64 host): the core, pair glue
 src/run           around a machine in the emulator binary: the command line, settings,
                   pacing to real time; the machine's entry is src/sys/<machine>/main.lisp
 tools/ctil        the transpiler (C99): src/, lisp/prelude.lisp, resolute/
-tools/cc          the C compiler to the C bitcode (C99), built with -DXSPE_CC=ON
+tools/cc          the C compiler to the C bitcode (C99), built with -DXSPE_BUILD_CC=ON
 tools/*gen        the generators of committed Lisp (sdmgen, spvgen, vkgen, rvgen, costgen)
 tests             ctest, mirroring src/ (tests/isa/ppc, tests/sys/ps3/lv2, tests/sys/ps1, ...)
 cmake             cpmutil, the dependency glue, the build's Vulkan limits (vklimits, vkdevice),
