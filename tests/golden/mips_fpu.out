@@ -97,6 +97,18 @@ adda.s -MAX + 1 = -MAX                   FFFFFFFF
 suba.s MAX - 1 = MAX                     7FFFFFFF
 msub.s #x7F800001 - 1 * 1                7F800001
 msuba.s #x7F800001 - 1 * 1               7F800001
+madd.s -MAX + MAX * MAX = MAX            7FFFFFFF
+  flags O SO                             00008010
+madd.s MAX + MAX * -MAX = -MAX           FFFFFFFF
+madd.s -MAX + -MAX * -MAX = MAX          7FFFFFFF
+msub.s MAX - MAX * MAX = -MAX            FFFFFFFF
+msub.s #x7F800000 - #x7F800000^2         FFFFFFFF
+msub.s #xFF800000 - #xFF800000 * #x7F800000 7FFFFFFF
+msub.s #x7F800001 - #x7F800001^2         FFFFFFFF
+madda.s -MAX + MAX * MAX = MAX           7FFFFFFF
+msuba.s MAX - MAX * MAX = -MAX           FFFFFFFF
+madd.s MAX + 0 * 0 = MAX                 7FFFFFFF
+madd.s -MAX + #x7F800000 * 1             FF7FFFFE
 c.lt.s -1 < 1                            00000001
 c.lt.s 1 < -1                            00000000
 c.eq.s +0 = -0                           00000001

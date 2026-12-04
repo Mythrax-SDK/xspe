@@ -54,8 +54,8 @@
 ;;;; significands before EE-FADD (fpu.lisp, FPU-ALIGN: one guard bit); the
 ;;;; VUs' sums are still the exact sum truncated, no console's result for
 ;;;; them being at hand. The FPU's multiply-add truncates the product
-;;;; before adding (done here); its exact intermediate width is not
-;;;; documented.
+;;;; before adding and keeps a product that overflowed (fpu.lisp,
+;;;; FPU-MADD); the VUs' adds ACC to the clamped product as before.
 
 (in-package :isa.mips)
 

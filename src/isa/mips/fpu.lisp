@@ -151,10 +151,14 @@
       (ee-frsqrt a b)))
 
 ;; ACC +- fs * ft: the product truncated first, its flags kept; the sum by
-;; the adder (#x7F800001 - 1 * 1 = #x7F800001 [PS2AUTOTESTS], ee_fpu/muldiv)
+;; the adder (#x7F800001 - 1 * 1 = #x7F800001 [PS2AUTOTESTS], ee_fpu/muldiv).
+;; A product that overflowed is the result, +-MAX by its sign (negated by
+;; the subtracting forms): ACC is not added to it (-MAX + MAX * MAX = MAX,
+;; #x7F800000 - #x7F800000 * #x7F800000 = -MAX, the same lines).
 (defmacro fpu-madd (acc a b sub)
   `(let* ((p (ee-fmul ,a ,b))
-          (r (fpu-fadd ,acc (wrap 32 ,(if sub '(ee-fneg (wrap 32 p)) 'p)))))
+          (q (wrap 32 ,(if sub '(ee-fneg (wrap 32 p)) 'p)))
+          (r (if (= (bit-at p 32) 1) q (fpu-fadd ,acc q))))
      (logior r (logand p #xF00000000))))
 
 ;;; ---- moves ([EECORE] MFC1 MTC1 CFC1 CTC1 LWC1 SWC1 MOV.S) ----------------------------
