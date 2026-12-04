@@ -211,6 +211,8 @@ foreach(area lib ${xspe_test_areas} ${xspe_present_tests} ${xspe_ps3_tests} isel
         include(${CMAKE_CURRENT_SOURCE_DIR}/${area}/tests.cmake)
     endif()
 endforeach()
+# cc's tests are on their own line: the list of areas above changes often
+include(${CMAKE_CURRENT_SOURCE_DIR}/cc/tests.cmake)
 
 # an input a test needs (a disc, a ROM, a suite's checkout): empty leaves the test out and says so,
 # missing stops configure naming it (tests/input.cmake)
