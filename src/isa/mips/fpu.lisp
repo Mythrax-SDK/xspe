@@ -22,6 +22,9 @@
 ;;;; of div.s out of the range is +-MAX or a zero and leaves O and U as
 ;;;; they were (2^-126 / 3 = 0 with no flag on a console [PS2AUTOTESTS],
 ;;;; ee_fpu/fcr "Underflow"; PCSX2's DIV_S passes no flag either).
+;;;; RSQRT.S's O and U are an open point (README.md, "Open points"): the
+;;;; description updates them where the build keeps float flags, and an
+;;;; hle build leaves them as they were (RSQRT.S below).
 ;;;; The control registers as a console reads them [PS2AUTOTESTS] (ee_fpu/fcr,
 ;;;; ee_fpu/transfer): CFC1 of the registers 0 to 15 gives FCR0, #x2E30
 ;;;; (implementation and revision), and of 16 to 31 FCR31; FCR31's bits 24
@@ -198,8 +201,18 @@
   (fpu-set (reg fpr fd) (fpu-fdiv (reg fpr fs) (reg fpr ft)) +ef-di+))
 (defmips sqrt.s (:only :r5900) (:asm "sqrt.s" fd ft) (:doc "Floating Point Square Root")
   (fpu-set (reg fpr fd) (fpu-fsqrt (reg fpr ft)) +ef-di+))
+;; RSQRT.S updates D and I. Whether a console's also updates O and U is
+;; not known: PCSX2's RSQRT_S [PCSX2] (pcsx2/FPU.cpp) passes no flag
+;; to its overflow and underflow checks, and the suite has no line that
+;; decides [PS2AUTOTESTS] (ee_fpu/sqrt prints no flags). They are updated
+;; here, as before, but in an hle build, which leaves them as they were
+;; (docs/design.md, "HLE and LLE": float flags no game reads; the PS2's
+;; builds are hle only for now). The result is the same in both.
 (defmips rsqrt.s (:only :r5900) (:asm "rsqrt.s" fd fs ft) (:doc "Floating Point Reciprocal Square Root")
-  (fpu-set (reg fpr fd) (fpu-frsqrt (reg fpr fs) (reg fpr ft)) (logior +ef-ou+ +ef-di+)))
+  (fpu-set (reg fpr fd) (fpu-frsqrt (reg fpr fs) (reg fpr ft))
+           (build-case (:hle +ef-di+)
+                       ;; LLE: O and U of the result (an open point, README.md)
+                       (t (logior +ef-ou+ +ef-di+)))))
 
 ;; ABS.S, NEG.S: the sign bit only; O and U cleared
 (defmips abs.s (:only :r5900) (:asm "abs.s" fd fs) (:doc "Floating Point Absolute Value")

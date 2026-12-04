@@ -85,6 +85,10 @@ xspe_eval_test(mips_mmi ${XSPE_CORE} ${XSPE_MIPS} ${mips_t}/mmi.lisp)
 xspe_eval_test(mips_qfsrv ${XSPE_CORE} ${XSPE_MIPS} ${mips_t}/qfsrv.lisp ${mips_t}/run.lisp)
 xspe_lower_test(mips_qfsrv ${XSPE_CORE} ${XSPE_MIPS} ${mips_t}/qfsrv.lisp)
 xspe_eval_test(mips_fpu ${XSPE_CORE} ${XSPE_MIPS} ${mips_t}/fpu.lisp)
+# RSQRT.S's O and U: updated without a build model (the LLE side), left as
+# they were in an hle build (eehle.lisp: the hle switch on)
+xspe_eval_test(mips_rsqflag ${XSPE_CORE} ${XSPE_MIPS} ${mips_t}/rsqflag.lisp)
+xspe_eval_test(mips_rsqflag_hle ${XSPE_CORE} ${mips_t}/eehle.lisp ${XSPE_MIPS} ${mips_t}/rsqflag.lisp)
 # eefloat.lisp (primitives and rules) against the integer implementation it replaced
 xspe_eval_test(mips_eefloat ${XSPE_CORE} ${XSPE_MIPS} ${mips_t}/eeref.lisp)
 xspe_eval_test(mips_vu0 ${XSPE_CORE} ${XSPE_MIPS} ${mips_t}/vu0.lisp)

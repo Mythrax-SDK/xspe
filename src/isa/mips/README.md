@@ -174,6 +174,13 @@ set).
   Count/Compare, Random, the interrupt lines, CPCOND0, address
   translation through the TLB, Coprocessor Unusable (not checked, as in
   PCSX2's interpreter): the machine's.
+* **Open points**: whether a console's `rsqrt.s` updates O and U. It
+  updates D and I; PCSX2's RSQRT_S [PCSX2] sets no O or U, and the
+  suite's ee_fpu/sqrt [PS2AUTOTESTS] prints no flags. The description
+  updates them, but in an hle build (`build-case` in `fpu.lisp`), which
+  leaves them as they were: the PS2's builds, hle only for now, set
+  none. A console's FCR31 after an `rsqrt.s` that overflows and one
+  that underflows would settle it.
 * **As a host**: `src/isel/mips.lisp` makes tiles from any model's
   semantics; `src/isel/mipsmips.lisp` pairs R5900 -> R5900 and R3000A ->
   R5900 (docs/isel.md), test `isel_mips`.
