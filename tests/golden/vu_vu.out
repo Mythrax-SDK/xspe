@@ -136,6 +136,11 @@ ok MAC flags of the last FMAC (MULi.x: x positive, nonzero)
 ok steps
 ok MAC Z.x S.y
 ok status Z S sticky
+ok ADDi by the adder
+ok SUB by the adder
+ok MADDw: the sum by the adder
+ok SQRT -0 = +0, no I
+ok DIV 1 / 3 truncated
 ok unpack v4-32
 ok unpack v2-16 signed
 ok unpack s-8 unsigned

@@ -135,6 +135,39 @@
 (check "MAC Z.x S.y" (vu-mac *u*) #x0048)
 (check "status Z S sticky" (vu-status *u*) #xC3)
 
+;; the adder (src/isa/mips/eefloat.lisp, EE-ALIGN): the smaller operand
+;; aligned with one guard bit. ADDi's x is the result PCSX2 names [PCSX2]
+;; (pcsx2/VUops.cpp, vuADD_TriAceHack); the others are worked by hand with
+;; exact fractions (the exact sums truncated: 42546665; 3F3FFFFF C117FFFF;
+;; 3F3FFFFF). SQRT of -0 is +0 (PCSX2's _vuSQRT), DIV truncates.
+(defun set-bits (u r x y z w) (setf (aref (vu-vf u) (* 4 r)) x (aref (vu-vf u) (+ 1 (* 4 r))) y
+                                    (aref (vu-vf u) (+ 2 (* 4 r))) z (aref (vu-vf u) (+ 3 (* 4 r))) w))
+(defun bits (u r l) (aref (vu-vf u) (+ (* 4 r) l)))
+(defun lw-sqrt (ft ftf) (logior (lo40 #x3D 14) (ash ftf 23) (ash ft 16)))
+(set-bits *u* 20 #xB3E2A619 0 0 0)
+(set-bits *u* 23 #x3F800000 #xC1200000 0 0)
+(set-bits *u* 24 #x3E800001 #xBF000007 0 0)
+(set-bits *u* 25 #xBE800001 0 0 0)
+(set-bits *u* 26 #x80000000 #x40400000 0 0)
+(setf (vu-i *u*) #x42546666 (aref (vu-acc *u*) 0) #x3F800000 (vu-q *u*) #x12345678 (vu-status *u*) 0)
+(put-program
+ (list
+  ;; 0: vf22.x = vf20.x + I                           Q = sqrt(vf26.x), -0
+  (list (lw-sqrt 26 0) (uw :dest 8 :fs 20 :fd 22 :op #x22))
+  ;; 1: vf27.xy = vf23 - vf24
+  (list +lnop+ (uw :dest 12 :ft 24 :fs 23 :fd 27 :op #x2C))
+  ;; 2: vf28.x = ACC.x + vf25.x * vf0.w; E
+  (list +lnop+ (uw :e 1 :dest 8 :ft 0 :fs 25 :fd 28 :op #x0B))
+  (list +lnop+ (uw))))
+(vu-run *u* 0)
+(check "ADDi by the adder" (bits *u* 22 0) #x42546666)
+(check "SUB by the adder" (list (bits *u* 27 0) (bits *u* 27 1)) '(#x3F400000 #xC1180000))
+(check "MADDw: the sum by the adder" (bits *u* 28 0) #x3F400000)
+(check "SQRT -0 = +0, no I" (list (vu-q *u*) (logand (vu-status *u*) #x30)) '(0 0))
+(put-program (list (list (lw-div 0 3 26 1) (uw :e 1)) (list +lnop+ (uw))))
+(vu-run *u* 0)
+(check "DIV 1 / 3 truncated" (vu-q *u*) #x3EAAAAAA)
+
 ;;; ---- the VIF -------------------------------------------------------------------------------
 
 (defvar *v* (make-vif :id 1))

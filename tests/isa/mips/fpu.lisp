@@ -3,7 +3,7 @@
 ;; ordinary number, overflow to +-MAX (#x7FFFFFFF), denormals as zero,
 ;; underflow to a signed zero, division by zero, the flags of FCR31.
 ;; Sums are the adder's: the smaller operand aligned with one guard bit,
-;; then the sum truncated (src/isa/mips/fpu.lisp, FPU-ALIGN). The lines
+;; then the sum truncated (src/isa/mips/eefloat.lisp, EE-ALIGN). The lines
 ;; marked [PS2AUTOTESTS] are a console's (ee_fpu/arithmetic, ee_fpu/muldiv).
 (in-package :isa.mips)
 

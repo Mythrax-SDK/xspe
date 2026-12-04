@@ -24,11 +24,18 @@ D T flags (31-27), dest (24-21), ft, fs, fd, op (bc in bits 1-0).
 * **Arithmetic** is the EE's single precision of
   `src/isa/mips/eefloat.lisp` (no infinities, NaNs or denormals,
   truncation, +-MAX on overflow), shared with the R5900's FPU and VU0's
-  macro mode rather than copied: this ISA calls `ISA.MIPS`'s `ee-fadd`,
-  `ee-fmul`, `ee-fdiv`, `ee-fsqrt`, `ee-frsqrt`, `ee-fmax`, `ee-fmin`,
-  `ee-itof`, `ee-ftoi`, `ee-flt` (rules around the IEEE primitives), so a
-  build or test loading it
-  loads `ISA.MIPS` first (the PS2 machine does). Flags: MAC per lane (Z S
+  macro mode rather than copied: this ISA calls `ISA.MIPS`'s `ee-sum`,
+  `ee-diff`, `ee-fmul`, `ee-fdiv`, `ee-fsqrt-pos`, `ee-frsqrt`,
+  `ee-fmax`, `ee-fmin`, `ee-itof`, `ee-ftoi`, `ee-flt` (rules around the
+  IEEE primitives), so a build or test loading it
+  loads `ISA.MIPS` first (the PS2 machine does). A sum or a difference
+  (ADD, SUB, their ACC forms, the sum of MADD, MSUB and OPMSUB) is the
+  adder's: the smaller operand aligned with one guard bit, from PCSX2's
+  Tri-Ace results for ADDi and its unused single-guard-bit routine
+  *(unverified on a console; for the instructions other than ADDi an
+  inference)*. The square root of -0 is +0 (PCSX2). DIV, SQRT and RSQRT
+  truncate, and MADD adds ACC to a clamped product: the FPU's rules for
+  them are not a VU's by any source at hand. Flags: MAC per lane (Z S
   U O), status Z S U O I D and their sticky bits, clipping (CLIP shifts 6
   bits in), as VU0's macro mode sets them. The EFU (ESADD ... EEXP)
   computes in IEEE single with the primitives (its own approximations are

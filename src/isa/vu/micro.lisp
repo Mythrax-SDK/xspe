@@ -15,9 +15,12 @@
 ;;;; ISA VU-UPPER and VU-LOWER, 32 bits each, state VU.
 ;;;;
 ;;;; Arithmetic is the EE's single precision (src/isa/mips/eefloat.lisp,
-;;;; shared with the R5900's FPU and VU0 macro mode: ISA.MIPS's EE-FADD,
+;;;; shared with the R5900's FPU and VU0 macro mode: ISA.MIPS's EE-SUM,
 ;;;; EE-FMUL ...; this ISA needs ISA.MIPS loaded), flags as VU0's macro
-;;;; mode sets them. The pair: both read their operands before either
+;;;; mode sets them. Sums and differences are the adder's (one guard bit:
+;;;; EE-SUM, EE-DIFF), the square root of a zero is +0 (EE-FSQRT-POS);
+;;;; DIV, SQRT and RSQRT truncate (src/isa/mips/vu0.lisp's header says
+;;;; which of the FPU's rules the VUs have and on which source). The pair: both read their operands before either
 ;;;; writes; when both write the same register the upper's result stays
 ;;;; [VUUM] "Micro Instruction Execution". Not modelled yet: the pipeline's
 ;;;; latencies (an FMAC result, the MAC/status/clip flags, Q and P are
@@ -71,10 +74,10 @@
     `(let* ((,f ,flags) (,i (ldb (byte 1 3) ,f)) (,d (ldb (byte 1 2) ,f)))
        (set-reg-fields status i ,i d ,d is (logior (reg-field status is) ,i) ds (logior (reg-field status ds) ,d)))))
 
-;; ACC +- a * b, the product truncated first
+;; ACC +- a * b, the product truncated first, the sum by the adder
 (defmacro vu-madd (acc a b sub)
   `(let* ((p (isa.mips::ee-fmul ,a ,b))
-          (r (isa.mips::ee-fadd ,acc (wrap 32 ,(if sub '(isa.mips::ee-fneg (wrap 32 p)) 'p)))))
+          (r (isa.mips::ee-sum ,acc (wrap 32 ,(if sub '(isa.mips::ee-fneg (wrap 32 p)) 'p)))))
      (logior r (logand p #xF00000000))))
 
 ;;; ---- upper: the FMAC families -------------------------------------------------------------
@@ -89,8 +92,8 @@
       (t (error "vu-src ~S" src))))
   (defun vu-op-form (op a b l)
     (ecase op
-      (add `(isa.mips::ee-fadd ,a ,b))
-      (sub `(isa.mips::ee-fsub ,a ,b))
+      (add `(isa.mips::ee-sum ,a ,b))
+      (sub `(isa.mips::ee-diff ,a ,b))
       (mul `(isa.mips::ee-fmul ,a ,b))
       (madd `(vu-madd (vacc ,l) ,a ,b nil))
       (msub `(vu-madd (vacc ,l) ,a ,b t)))))
@@ -279,7 +282,7 @@
   (let ((r (isa.mips::ee-fdiv (vf fs fsf) (vf ft ftf))))
     (set-reg q (wrap 32 r)) (vu-set-fdiv (ldb (byte 4 32) r))))
 (deflower sqrt "1000000 ftf:2 fsf:2 ft:5 fs:5 01110 111101" (:asm "sqrt" ft ftf)
-  (let ((r (isa.mips::ee-fsqrt (vf ft ftf))))
+  (let ((r (isa.mips::ee-fsqrt-pos (vf ft ftf))))
     (set-reg q (wrap 32 r)) (vu-set-fdiv (ldb (byte 4 32) r))))
 (deflower rsqrt "1000000 ftf:2 fsf:2 ft:5 fs:5 01110 111110" (:asm "rsqrt" fs fsf ft ftf)
   (let ((r (isa.mips::ee-frsqrt (vf fs fsf) (vf ft ftf))))

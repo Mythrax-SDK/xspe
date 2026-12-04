@@ -239,7 +239,10 @@ they belong to.
   `b2ca3198b76b5bb152dfab9e46e049c0eaef9b9d94584c122af98726e6c05af0`),
   `R5900OpcodeImpl.cpp`, `MMI.cpp`, `FPU.cpp`, `R5900.cpp`, `COP2.cpp`,
   `VU0.cpp`, `VUops.cpp`, `VUflags.cpp`, `DebugTools/DisR5900asm.cpp`,
-  `x86/iFPUd.cpp` (FPU_ADD_SUB: the FPU adder's single guard bit)
+  `x86/iFPUd.cpp` (FPU_ADD_SUB: the FPU adder's single guard bit),
+  `x86/microVU_Misc.inl` (ADD_SS_Single_Guard_Bit: the VUs' adder),
+  `x86/microVU_Lower.inl` (mVU_SQRT), `Pcsx2Config.cpp` (the rounding
+  modes: FPUDivFPCR nearest, the VUs' their own)
   (read, not copied, except the decode tables); `pcsx2/SIO/Memcard/
   MemoryCardProtocol.cpp` and `pcsx2/SIO/Sio2.cpp` (the memory card's
   answers, src/sys/ps2/mcard.lisp). An EE implementation
@@ -1171,9 +1174,9 @@ code is never translated or copied. Cite the file and the commit.
   `97469ffbed8631277b94e28d01dabd702aa97ef3` (2019-11-16), ISC. Test
   programs for the PS2 and the output a console printed for each (their
   `.expected` files), read for what the console gives (src/isa/mips/ee.lisp's
-  SA; fpu.lisp's control registers, adder, divider and multiply-add, each
-  line cited where used, its cpu/ee_fpu outputs read as Amberlith's port
-  carries them: https://github.com/scarletnx/amberlith, commit
+  SA; fpu.lisp's control registers, divider and multiply-add, eefloat.lisp's
+  adder, each line cited where used, its cpu/ee_fpu outputs read as
+  Amberlith's port carries them: https://github.com/scarletnx/amberlith, commit
   `9b92b3d9e6a59fac954a3d1198ba6efe454c805a`, `ps2/autotests/expected/cpu`).
 - **[PS3AUTO]** RPCS3's PS3 autotests, https://github.com/RPCS3/ps3autotests,
   commit `b5cff063354cbfaa8027621f39561e4a2a1543dc` (2022-01-16). Expected

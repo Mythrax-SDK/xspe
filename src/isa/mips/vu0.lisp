@@ -6,7 +6,16 @@
 ;;;; CTC2 LQC2 SQC2 BC2*); PCSX2 [PCSX2] (pcsx2/VU0.cpp, VUops.cpp,
 ;;;; VUflags.cpp, COP2.cpp at commit 2d5faa6) where it settles a detail. The
 ;;;; arithmetic is the EE's single precision of eefloat.lisp (no infinities
-;;;; or NaNs, truncation, +-MAX, denormals as zero), the same as the FPU's.
+;;;; or NaNs, truncation, +-MAX, denormals as zero). Sums and differences
+;;;; (ADD, SUB, their ACC forms, the sum of MADD, MSUB and OPMSUB) are its
+;;;; adder's, one guard bit (EE-SUM, EE-DIFF: what rests on PCSX2 and what
+;;;; is an inference is said there); the square root of a zero is +0
+;;;; (EE-FSQRT-POS). The FPU's rounding of its quotient and root to
+;;;; nearest and its multiply-add's kept product are not the VUs': DIV,
+;;;; SQRT and RSQRT truncate (PCSX2 has a rounding mode of its own for the
+;;;; FPU's divider, FPUDivFPCR, nearest, and none for a VU's, which runs
+;;;; in the VU's own mode: pcsx2/Pcsx2Config.cpp), and MADD adds ACC to
+;;;; the clamped product.
 ;;;;
 ;;;; State:
 ;;;;  - mips-vf: vf0..vf31, lanes x y z w at 4r+0 .. 4r+3 (the order of the
@@ -97,10 +106,12 @@
   (let ((new (logior (ash (bit-at flags 3) 4) (ash (bit-at flags 2) 5))))
     (setf (vc2 +vu-status+) (logior (logand (vc2 +vu-status+) #xFCF) new (ash new 6)))))
 
-;; ACC +- a * b, the product truncated first (as the FPU's, fpu.lisp)
+;; ACC +- a * b, the product truncated first, the sum by the adder (as
+;; the FPU's, fpu.lisp; a product that overflowed is +-MAX and ACC is
+;; added to it, unlike the FPU's)
 (defmacro vu-madd (acc a b sub)
   `(let* ((p (ee-fmul ,a ,b))
-          (r (ee-fadd ,acc (wrap 32 ,(if sub '(ee-fneg (wrap 32 p)) 'p)))))
+          (r (ee-sum ,acc (wrap 32 ,(if sub '(ee-fneg (wrap 32 p)) 'p)))))
      (logior r (logand p #xF00000000))))
 
 ;;; ---- the FMAC instructions ([VUUM] ADD SUB MUL MADD MSUB, with bc/i/q and ACC forms)
@@ -118,8 +129,8 @@
 
   (defun vu-op-form (op a b l)
     (ecase op
-      (add `(ee-fadd ,a ,b))
-      (sub `(ee-fsub ,a ,b))
+      (add `(ee-sum ,a ,b))
+      (sub `(ee-diff ,a ,b))
       (mul `(ee-fmul ,a ,b))
       (madd `(vu-madd (vacc ,l) ,a ,b nil))
       (msub `(vu-madd (vacc ,l) ,a ,b t)))))
@@ -234,7 +245,8 @@
     (setf (vc2 +vu-q+) (wrap 32 r))
     (vu0-set-fdiv cpu (bit-field r 32 4))))
 
-;; SQRT: "Q <- sqrt(ft.ftf)", of the magnitude with I when negative
+;; SQRT: "Q <- sqrt(ft.ftf)", of the magnitude with I when negative; +0
+;; for a zero of either sign (eefloat.lisp, EE-FSQRT-POS)
 ;; VSQRT reads ft's lane only: the R5900 decodes COP2 macro instructions by
 ;; their low 11 bits (PCSX2's COP2 special2 table [PCSX2] (pcsx2/COP2.cpp,
 ;; VU0.cpp at commit 2d5faa6), as the VU's own lower table, pcsx2/VUops.cpp
@@ -244,7 +256,7 @@
   :args "+q,+7+M" :pinfo (:cp))
 
 (defmips vsqrt (:asm "vsqrt" ft fsf) (:doc "VU0 Square Root")
-  (let ((r (ee-fsqrt (vf ft fsf))))
+  (let ((r (ee-fsqrt-pos (vf ft fsf))))
     (setf (vc2 +vu-q+) (wrap 32 r))
     (vu0-set-fdiv cpu (bit-field r 32 4))))
 

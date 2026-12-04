@@ -47,15 +47,17 @@
 ;;;; above them (EF-O, EF-U, EF-D, EF-I at bits 32..35); the FPU and the VUs
 ;;;; put them in their own registers (fpu.lisp, vu0.lisp, src/isa/vu).
 ;;;;
-;;;; What this does not reproduce: the hardware's adder keeps fewer guard
-;;;; bits than an exact sum, so that some sums of operands of different
-;;;; exponents differ from the truncated exact sum by one unit in the last
-;;;; place. The FPU's adder has its rule, a rule on the operands'
-;;;; significands before EE-FADD (fpu.lisp, FPU-ALIGN: one guard bit); the
-;;;; VUs' sums are still the exact sum truncated, no console's result for
-;;;; them being at hand. The FPU's multiply-add truncates the product
-;;;; before adding and keeps a product that overflowed (fpu.lisp,
-;;;; FPU-MADD); the VUs' adds ACC to the clamped product as before.
+;;;; The adder: the hardware's adder keeps fewer guard bits than an exact
+;;;; sum, so that some sums of operands of different exponents differ from
+;;;; the truncated exact sum by one unit in the last place. Its rule is a
+;;;; rule on the operands' significands before EE-FADD (EE-ALIGN: one guard
+;;;; bit; EE-SUM, EE-DIFF), for the FPU's sums and the VUs' ("The adder"
+;;;; below says what rests on which source).
+;;;;
+;;;; What the FPU has alone (fpu.lisp): its quotient and square root
+;;;; rounded to nearest (the VUs' truncate), and its multiply-add keeping
+;;;; a product that overflowed (FPU-MADD; the VUs' adds ACC to the clamped
+;;;; product). No source at hand says either of the VUs.
 
 (in-package :isa.mips)
 
@@ -117,6 +119,56 @@
   (declare (type (unsigned-byte 32) a b))
   (ee-pack (fsub :f64 :rtz (ee-f64 a) (ee-f64 b))))
 
+;;; ---- the adder ----------------------------------------------------------------------
+;;; The EE's adders do not sum exactly and then truncate. An adder aligns
+;;; the operand of the smaller exponent to the other one and keeps one
+;;; guard bit below the larger operand's last place: the bits of the
+;;; smaller operand below the guard bit are dropped before the sum. An
+;;; operand whose exponent is 25 or more below the other's leaves a zero
+;;; of its sign. A sum of operands of the same sign is the exact sum
+;;; truncated either way; a difference can be one unit of the last place
+;;; larger.
+;;;
+;;; The FPU's: on a console [PS2AUTOTESTS] (ee_fpu/arithmetic) -MAX + 1 =
+;;; -MAX, MAX - 1 = MAX, #x7F800001 - 1 = #x7F800001, where the exact sums
+;;; truncated end in ...E and ...0. Those lines have exponents 128 apart;
+;;; that the adder keeps one guard bit, no more, is PCSX2's [PCSX2]
+;;; (pcsx2/x86/iFPUd.cpp, FPU_ADD_SUB, "the PS2 uses a single guard bit?").
+;;;
+;;; The VUs' (VU0 in macro and micro mode, VU1), from PCSX2 alone, no
+;;; console's line for a VU being at hand *(unverified on a console)*:
+;;;  - pcsx2/VUops.cpp, vuADD_TriAceHack: an operand 25 or more exponents
+;;;    below the other is a zero of its sign, for the results it names as
+;;;    the ones games expect of ADDi "bit-perfect" (#xB3E2A619 +
+;;;    #x42546666 = #x42546666, where the exact sum truncated ends in 5).
+;;;    PCSX2 applies it to ADDi only, and only with a game fix on;
+;;;  - pcsx2/x86/microVU_Misc.inl, ADD_SS_Single_Guard_Bit ("a floating
+;;;    point ADD with only 1 guard bit", marked "Not Used!"): the same
+;;;    masks as FPU_ADD_SUB's.
+;;; That SUB, the ACC forms and the sum of MADD, MSUB and OPMSUB go
+;;; through the same adder as ADDi is not said by PCSX2, which leaves them
+;;; IEEE sums: one adder for a VU's FMAC is an inference here
+;;; *(unverified)*.
+
+(defun ee-align (x y)
+  "the single X as the adder takes it beside Y: its bits below the guard
+   bit of Y's exponent dropped"
+  (declare (type (unsigned-byte 32) x y))
+  (let ((d (- (ef-bexp y) (ef-bexp x))))
+    (cond ((< d 2) x)
+          ((> d 24) (logand x #x80000000))
+          (t (ash (ash x (- 1 d)) (- d 1))))))
+
+(defun ee-sum (a b)
+  "A + B by the adder"
+  (declare (type (unsigned-byte 32) a b))
+  (ee-fadd (ee-align a b) (ee-align b a)))
+
+(defun ee-diff (a b)
+  "A - B by the adder"
+  (declare (type (unsigned-byte 32) a b))
+  (ee-fsub (ee-align a b) (ee-align b a)))
+
 (defun ee-fmul (a b)
   "A * B (exact as a double: truncated once, by EE-PACK)"
   (declare (type (unsigned-byte 32) a b))
@@ -137,6 +189,14 @@
       (ash (ef-sign b) 31)
       (logior (ee-pack (fsqrt :f64 :rtz (fabs :f64 (ee-f64 b))))
               (if (= (ef-sign b) 1) (ash +ef-i+ 32) 0))))
+
+(defun ee-fsqrt-pos (b)
+  "the VUs' square root: EE-FSQRT, but +0 for a zero of either sign.
+   PCSX2 [PCSX2] takes the root of the magnitude (pcsx2/VUops.cpp _vuSQRT;
+   pcsx2/x86/microVU_Lower.inl mVU_SQRT), so -0 gives +0 with no flag, as
+   a console's FPU gives (fpu.lisp) *(unverified on a console for a VU)*"
+  (declare (type (unsigned-byte 32) b))
+  (if (ef-zero-p b) 0 (ee-fsqrt b)))
 
 (defun ee-frsqrt (a b)
   "A / sqrt(B), truncated once (as sqrt(A * A / B), see above); B zero:

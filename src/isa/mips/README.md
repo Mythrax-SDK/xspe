@@ -162,9 +162,17 @@ set).
 * **Field names** are mipsgen's: in `vdiv`/`vrsqrt`/`vsqrt` the field
   called `fsf` (bits 24..23) is the manual's ftf (ft's lane) and `bc` (bits
   22..21) the manual's fsf (fs's lane).
-* **Approximate or left out** (each documented in its file): the VUs'
-  adder's one-ulp differences from a truncated exact sum (eefloat.lisp;
-  the FPU's adder has its rule, `fpu-align` in fpu.lisp); `rsqrt.s`'s
+* **The adder** of the FPU and of the VUs aligns the smaller operand
+  and keeps one guard bit (`ee-align`, `ee-sum`, `ee-diff` in
+  eefloat.lisp): the FPU's from a console's lines [PS2AUTOTESTS] and
+  PCSX2, the VUs' from PCSX2 alone (its Tri-Ace results for ADDi and its
+  unused single-guard-bit routine) *(unverified on a console)*; that a
+  VU's SUB and the sum of its MADD, MSUB and OPMSUB use the same adder
+  is an inference. The VUs' square root of -0 is +0 (PCSX2). Their DIV,
+  SQRT and RSQRT truncate and their multiply-add adds ACC to a clamped
+  product: the FPU's rules there (nearest; the kept product) are a
+  console's FPU lines, and no source says them of a VU.
+* **Approximate or left out** (each documented in its file): `rsqrt.s`'s
   last place (fs / sqrt(ft) truncated once: 2 of the 39 lines of a
   console's ee_fpu/sqrt [PS2AUTOTESTS] are one unit away) and the FPU
   multiplier's (3 of the 36 `mul.s` lines of its ee_fpu/muldiv: 1 *
@@ -174,10 +182,13 @@ set).
   Count/Compare, Random, the interrupt lines, CPCOND0, address
   translation through the TLB, Coprocessor Unusable (not checked, as in
   PCSX2's interpreter): the machine's.
-* **Open points**: whether a console's `rsqrt.s` updates O and U. It
-  updates D and I; PCSX2's RSQRT_S [PCSX2] sets no O or U, and the
-  suite's ee_fpu/sqrt [PS2AUTOTESTS] prints no flags. The description
-  updates them, but in an hle build (`build-case` in `fpu.lisp`), which
+* **Open points**: the VU micro mode's RSQRT with ft a zero takes
+  `ee-frsqrt`'s result (+-MAX by ft's sign, D), where VU0's macro mode
+  takes PCSX2's _vuRSQRT (the signs' xor; 0 / 0 a zero with D and I):
+  one of them is to follow the other. Whether a console's `rsqrt.s`
+  updates O and U: it updates D and I; PCSX2's RSQRT_S [PCSX2] sets no
+  O or U, and the suite's ee_fpu/sqrt [PS2AUTOTESTS] prints no flags.
+  The description updates them, but in an hle build (`build-case` in `fpu.lisp`), which
   leaves them as they were: the PS2's builds, hle only for now, set
   none. A console's FCR31 after an `rsqrt.s` that overflows and one
   that underflows would settle it.

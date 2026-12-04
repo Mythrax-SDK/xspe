@@ -122,6 +122,45 @@
     (setf (aref (mips-gpr cpu) 10) #x3000)
     (run 'sqc2 :ft 1 :rs 10 :imm #x13) (want "sqc2 (aligned)" (mem-read 32 #x3010) #x0000803F)
     (run 'lqc2 :ft 18 :rs 10 :imm #x10) (want "lqc2" (v 18) (v 1))
+    ;; the adder (eefloat.lisp, EE-ALIGN): the smaller operand aligned with one
+    ;; guard bit, then the sum truncated. The x lanes of vadd and vaddi are the
+    ;; result PCSX2 names for ADDi [PCSX2] (pcsx2/VUops.cpp, vuADD_TriAceHack);
+    ;; the others are worked by hand with exact fractions. The exact sums
+    ;; truncated would be 42546665 3F3FFFFF 7FFFFFFE 3F3FFFFE
+    (setv 20 #xB3E2A619 #x3F800000 #x7FFFFFFF #x3F800000)
+    (setv 21 #x42546666 #xBE800001 #xBF800000 #xBE800003)
+    (run 'vadd :dest 15 :fd 22 :fs 20 :ft 21)
+    (want "vadd by the adder" (v 22) '(#x42546666 #x3F400000 #x7FFFFFFF #x3F3FFFFF))
+    (setf (aref (mips-cop2c cpu) 21) #x42546666)
+    (run 'vaddi :dest 8 :fd 22 :fs 20)
+    (want "vaddi x: #xB3E2A619 + I" (first (v 22)) #x42546666)
+    ;; 1 - 0.25(1 + 2^-23) and -10 + 0.5(1 + 7 2^-23); exact: 3F3FFFFF C117FFFF
+    (setv 23 #x3F800000 #xC1200000 0 0)
+    (setv 24 #x3E800001 #xBF000007 0 0)
+    (run 'vsub :dest 12 :fd 22 :fs 23 :ft 24)
+    (want "vsub x y by the adder" (list (first (v 22)) (second (v 22))) '(#x3F400000 #xC1180000))
+    (run 'vadda :dest 12 :fs 20 :ft 21)
+    (want "vadda x y by the adder" (list (first (acc)) (second (acc))) '(#x42546666 #x3F400000))
+    ;; the multiply-adds' sum: ACC.x = 1, fs.x * vf0.w = -+0.25(1 + 2^-23); exact: 3F3FFFFF
+    (setv 25 #xBE800001 0 0 0)
+    (setf (aref (mips-vacc cpu) 0) #x3F800000)
+    (run 'vmaddw :dest 8 :fd 22 :fs 25 :ft 0)
+    (want "vmaddw x: the sum by the adder" (first (v 22)) #x3F400000)
+    (run 'vmsubw :dest 8 :fd 22 :fs 24 :ft 0)
+    (want "vmsubw x: the sum by the adder" (first (v 22)) #x3F400000)
+    ;; a product that overflowed is clamped and ACC added to it (not the FPU's rule)
+    (setv 27 #x7FFFFFFF 0 0 0)
+    (setf (aref (mips-vacc cpu) 0) #xFFFFFFFF)
+    (run 'vmadd :dest 8 :fd 22 :fs 27 :ft 27)
+    (want "vmadd x: -MAX + MAX * MAX = 0" (first (v 22)) 0)
+    ;; the square root of -0 is +0 (PCSX2's _vuSQRT: of the magnitude), no flag
+    (setv 26 #x80000000 0 0 0)
+    (run 'vsqrt :ft 26 :fsf 0) (want "vsqrt -0 = +0" (c2 22) 0)
+    (want "  Status I D clear" (logand (c2 16) #x30) 0)
+    ;; the VUs' quotient and root truncate (the FPU's round to nearest: 3EAAAAAB, 3FB504F3)
+    (setv 26 #x40400000 #x3FFFFFFF 0 0)
+    (run 'vdiv :fs 0 :bc 3 :ft 26 :fsf 0) (want "vdiv 1 / 3 truncated" (c2 22) #x3EAAAAAA)
+    (run 'vsqrt :ft 26 :fsf 1) (want "vsqrt #x3FFFFFFF truncated" (c2 22) #x3FB504F2)
     ;; micro subroutines: recorded; BC2 on VPU-STAT bit 8
     (run 'vcallms :imm15 #x40) (want "vcallms: TPC, VU0 busy" (list (c2 26) (logand (c2 29) 1)) '(#x40 1))
     (run 'bc2t :offset 3) (want "bc2t: VU1 idle, not taken" (mips-nnpc cpu) #x1008)
