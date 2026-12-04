@@ -1,9 +1,10 @@
 ;;;; spu2.lisp - the SPU2's registers, its 2 MiB of sound RAM, its transfers and its interrupt: two cores, as the PS2's IOP has them.
 ;;;; SPDX-License-Identifier: GPL-3.0-or-later
 ;;;;
-;;;; [PS2TEK] "SPU2", "SPU2 AutoDMA"; [PCSX2] pcsx2/SPU2 (regs.h, spu2sys.cpp,
+;;;; [PS2TEK] "SPU2 AutoDMA"; [PCSX2] pcsx2/SPU2 (regs.h, defs.h, spu2sys.cpp,
 ;;;; Dma.cpp, spu2.cpp: read, not copied); [PS2SDK] iop/sound/libsd (voice.c,
-;;;; spu2regs.h) and common/include/libsd-common.h for how the IOP drives it.
+;;;; freesd.c, block.c, spu2regs.h) and common/include/libsd-common.h for how
+;;;; the IOP drives it.
 ;;;;
 ;;;; - The registers: 2 KiB of 16-bit registers, core 0's at 000h-3FFh and
 ;;;;   core 1's at 400h-75Fh, the common ones (master volumes, S/PDIF, its
@@ -26,17 +27,24 @@
 ;;;; - AutoDMA (ADMAS bit 0 for core 0, bit 1 for core 1): DMA writes go to the
 ;;;;   core's input double buffer (MEMIN) in blocks of 512 halfwords, the first
 ;;;;   256 to the left buffer, the rest to the right one (2000h + 400h core +
-;;;;   100h half, the right ones 200h above), one block a free half. The half
-;;;;   being played frees after 256 samples (48 kHz) and the other plays
-;;;;   next, so a DMA of more blocks than free halves ends as they free
-;;;;   ([PS2TEK] "SPU2 AutoDMA"). Writing ADMAS without the core's bit stops it:
-;;;;   its halves free, a DMA waiting on them ends.
+;;;;   100h half, the right ones 200h above), one block a free half ([PS2TEK]
+;;;;   "SPU2 AutoDMA"). The half being played frees after 256 samples (48 kHz)
+;;;;   and the other plays next, so a DMA of more blocks than free halves ends
+;;;;   as they free: the pace is this description's own reading of "double-
+;;;;   buffered" *(unverified: no source at hand gives when a half frees)*.
+;;;;   Writing ADMAS without the core's bit stops it: its halves free, a DMA
+;;;;   waiting on them ends.
 ;;;; - The interrupt: a transfer's halfword at a core's IRQA, with its ATTR.6,
 ;;;;   sets the core's bit in IRQINFO (7C2h: 4 for core 0, 8 for core 1) and
 ;;;;   raises the SPU2's line, once until ATTR.6 is cleared, which clears the bit
-;;;;   ([PCSX2] spu2sys.cpp's SetIrqCall and ATTR).
+;;;;   ([PCSX2] spu2sys.cpp's SetIrqCall and ATTR; [PS2SDK] freesd.c's
+;;;;   Spu2Interrupt reads IRQINFO and clears ATTR.6 so). [PCSX2]'s DMA meets
+;;;;   an IRQA strictly inside its span only, and raises the line at the next
+;;;;   sample; here every halfword moved counts, the first too, and the line
+;;;;   rises at once *(unverified which the hardware does)*.
 ;;;; Not described yet: the voices, the effects and the mixer, so KON and KOFF
-;;;; start nothing, and MEMIN is played only as a clock for AutoDMA.
+;;;; start nothing, ENDX reads 0 after the reset ([PCSX2] gives FFFFFFh, the
+;;;; voices' state) and MEMIN is played only as a clock for AutoDMA.
 ;;;;
 ;;;; The machine maps the registers, gives each channel's DMA to SPU2-DMA-START,
 ;;;; moves the SPU2's time in samples (SPU2-ADVANCE, SPU2-TO-EVENT), and takes

@@ -246,7 +246,15 @@ they belong to.
   `GS/GSRegs.h`, `GS/GSState.cpp` (the vertex queue, PACKED registers),
   `Gif*.cpp`, `Vif_Codes.cpp`, `Vif_Unpack.cpp` (UNPACK's V2/V3 writes,
   filling, MODE 3), `VUops.cpp` (the micro decode tables), `Dmac.h`,
-  `Hw.h`, `Counters.cpp`.
+  `Hw.h`, `Counters.cpp`. For the SPU2 (src/dev/spu2), of the same
+  commit and read the same way: `pcsx2/SPU2/spu2sys.cpp` (a core's
+  reset, the writes of ATTR, ADMAS, ENDX and the port at 1ACh, STATX's
+  bit 7 on ATTR's transfer mode, SetIrqCall and IRQINFO), `Dma.cpp` (a
+  DMA's STATX bits, AutoDMA's blocks in MEMIN), `spu2.cpp` (STATX at a
+  DMA's end: interruptDMA4/7), `defs.h` (the port's write: TSA steps
+  and wraps in 20 bits), `regs.h`. Where src/dev/spu2 does not follow
+  it (a DMA here moves its data at once and meets IRQA at any of its
+  halfwords; the pace of AutoDMA's halves), the file says so.
 - **[GSUM]** Sony Computer Entertainment Inc. *GS User's Manual*
   (PlayStation 2 developer documentation): the GS's registers, local
   memory, drawing and transfers. *Version not pinned (not on the
@@ -256,7 +264,12 @@ they belong to.
   commit `1c9166066c3ab9ad089a4d12088acaa9476df4b6` (`index.html`):
   the PS2's memory maps (EE, IOP), registers, DMAC, GIF, VIF, SIF, and
   "IOP Timers" (the IOP's six root counters: src/sys/ps2/iopcnt.lisp),
-  "SIO2 Registers" and "IOP DMA" (src/sys/ps2/sio2.lisp, iopcpu.lisp).
+  "SIO2 Registers" and "IOP DMA" (src/sys/ps2/sio2.lisp, iopcpu.lisp),
+  "SPU2 AutoDMA" (ADMAS's bits, MEMIN's eight buffers and a block's
+  layout: src/dev/spu2), the SPU2's place in "Memory Map", "IOP
+  DMA" (channels 4 and 7) and "IOP Interrupts" (line 9:
+  src/sys/ps2/spu2io.lisp). Its "Sound Processing Unit (SPU2)" section
+  holds nothing else at this commit.
 
 ### AArch64 and the Switch's GPUs (src/isa/a64, src/isa/sm53, src/isa/sm86)
 
@@ -1126,7 +1139,15 @@ code is never translated or copied. Cite the file and the commit.
   (how the card's and the pads' transfers are laid out); the
   headers of each library's exports under `iop/system/*/include`,
   `iop/security/secrman/include/secrman.h` and
-  `iop/cdvd/cdvdman/include/cdvdman.h`.
+  `iop/cdvd/cdvdman/include/cdvdman.h`. For the SPU2 (src/dev/spu2,
+  src/sys/ps2/spu2io.lisp), how libsd drives it:
+  `iop/sound/libsd/include/spu2regs.h` and
+  `common/include/libsd-common.h` (the registers' addresses, ATTR's
+  transfer modes, STATX.10), `iop/sound/libsd/src/voice.c` (the manual
+  transfer through the port, a DMA's BCR and CHCR), `freesd.c` (the
+  reset's wait on STATX, the transfer handler's waits on STATX.7 and
+  ATTR, Spu2Interrupt's IRQINFO and ATTR.6) and `block.c` (AutoDMA's
+  start by ADMAS).
 - **[PS2AUTOTESTS]** ps2autotests, https://github.com/jpd002/ps2autotests,
   commit `97469ffbed8631277b94e28d01dabd702aa97ef3` (2019-11-16), ISC. Test
   programs for the PS2 and the output a console printed for each (their
