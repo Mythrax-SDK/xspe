@@ -1091,6 +1091,64 @@ num_literal(uint32_t t0)
 	}
 }
 
+/* the bytes of the string literal in tokens t0 to t1, each escape done, with
+ * no final 0: 1, or 0 for a prefix other than u8 or an escape not known here */
+int
+cf_str_bytes(const struct cf_unit *u, uint32_t t0, uint32_t t1, struct sbuf *b)
+{
+	uint32_t i;
+
+	for (i = t0; i <= t1; i++) {
+		size_t len;
+		const char *s = cf_tok_text(u, i, &len), *e = s + len;
+
+		if (*s == 'u' && len > 2 && s[1] == '8')
+			s += 2;
+		if (*s != '"' || len < 2 || e[-1] != '"')
+			return 0;
+		s++;
+		e--;
+		while (s < e) {
+			int v = (unsigned char)*s++, k;
+
+			if (v != '\\') {
+				sb_putc(b, v);
+				continue;
+			}
+			if (s == e)
+				return 0;
+			v = *s++;
+			switch (v) {
+			case 'n': v = 10; break;
+			case 't': v = 9; break;
+			case 'r': v = 13; break;
+			case 'a': v = 7; break;
+			case 'b': v = 8; break;
+			case 'f': v = 12; break;
+			case 'v': v = 11; break;
+			case '\\': case '\'': case '"': case '?': break;
+			case '0': case '1': case '2': case '3': case '4': case '5':
+			case '6': case '7':
+				v -= '0';
+				for (k = 1; k < 3 && s < e && *s >= '0' && *s <= '7'; k++)
+					v = v * 8 + (*s++ - '0');
+				break;
+			case 'x':
+				if (s == e || !isxdigit((unsigned char)*s))
+					return 0;
+				for (v = 0; s < e && isxdigit((unsigned char)*s); s++)
+					v = v * 16 + (isdigit((unsigned char)*s) ? *s - '0' :
+					    tolower((unsigned char)*s) - 'a' + 10);
+				break;
+			default:
+				return 0;
+			}
+			sb_putc(b, v & 0xff);
+		}
+	}
+	return 1;
+}
+
 /* a u8 prefix (a character constant of type char8_t, as C23 has it) */
 static int
 is_u8(uint32_t t0)
@@ -1188,6 +1246,14 @@ primary(void)
 			PS.i++;
 		}
 		n = node(CA_STR, t0);
+		{
+			/* the exact length where the bytes are known */
+			struct sbuf sb = {0};
+
+			if (cf_str_bytes(U, t0, PS.i - 1, &sb))
+				len = (int64_t)sb.n;
+			free(sb.p);
+		}
 		A_.ty[n] = ct_array(ct_basic(CT_CHAR), len + 1);
 		return n;
 	}
@@ -2708,6 +2774,13 @@ stmt(void)
 	expect(";");
 	A_.t1[n] = PS.i - 1;
 	return n;
+}
+
+int
+cf_const_int(struct cf_unit *u, uint32_t n, int64_t *v)
+{
+	PS.u = u;
+	return const_int(n, v);
 }
 
 int

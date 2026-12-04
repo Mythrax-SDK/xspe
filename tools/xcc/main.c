@@ -3,6 +3,11 @@
  * cc: the command line.
  *
  *   xcc [-t TARGET] --tree FILE.c    the tree, a node a line, no handles
+ *   xcc [-t TARGET] [--base ADDRESS] --bitcode FILE.c
+ *                                   the bitcode, a word a line, then the data
+ *   xcc [-t TARGET] [--base ADDRESS] --lisp [-o OUT] FILE.c
+ *                                   the same words as a Lisp file for the
+ *                                   tests of src/isa/cbc
  *   xcc --targets                    the targets it knows
  */
 #include <stdlib.h>
@@ -128,10 +133,72 @@ slurp(const char *path)
 	return (char *)sb_str(&b);
 }
 
+/* a C name as a Lisp constant's: +cc-NAME+ */
+static void
+lisp_name(struct sbuf *b, const char *s)
+{
+	sb_puts(b, "+cc-");
+	for (; *s; s++)
+		sb_putc(b, *s == '_' ? '-' : *s);
+	sb_putc(b, '+');
+}
+
+static int
+code(struct cf_unit *u, const struct cc_target *tg, uint64_t base, int lisp,
+    const char *to)
+{
+	const char *file = strrchr(u->path, '/') ? strrchr(u->path, '/') + 1 : u->path;
+	struct cc_image img;
+	struct sbuf out = {0};
+	uint32_t i;
+
+	if (!cc_lower(u, tg, base, &img, lisp ? NULL : &out)) {
+		fprintf(stderr, "%s\n", sb_str(&u->err));
+		return 1;
+	}
+	if (lisp) {
+		sb_printf(&out, ";;;; made by xcc --lisp from %s: do not edit\n"
+		    "(in-package :isa.cbc)\n(defconstant +cc-base+ #x%llX)\n"
+		    "(defconstant +cc-words+ %u)\n(defparameter *cc-image*\n"
+		    "  (coerce (cbc-assemble\n           '(", file,
+		    (unsigned long long)base, img.nword);
+		for (i = 0; i < img.nword; i++)
+			sb_printf(&out, "%s#x%016llX", i == 0 ? "" : i % 4 ? " " :
+			    "\n             ", (unsigned long long)img.word[i]);
+		sb_printf(&out, ")\n           +cc-base+)\n          'vector))\n"
+		    "(declaim (type (simple-array (unsigned-byte 64) (%u)) *cc-image*))\n",
+		    img.nword);
+		for (i = 0; i < img.nsym; i++) {
+			sb_puts(&out, "(defconstant ");
+			lisp_name(&out, img.sym[i].name);
+			sb_printf(&out, " #x%llX)\n", (unsigned long long)img.sym[i].addr);
+		}
+	} else {
+		for (i = img.ncode; i < img.nword; i++)
+			sb_printf(&out, "%08llx %016llx  data\n", (unsigned long long)
+			    (base + 8ull * i), (unsigned long long)img.word[i]);
+		for (i = 0; i < img.nsym; i++)
+			sb_printf(&out, "%s %s %08llx\n", img.sym[i].func ? "function" :
+			    "object", img.sym[i].name, (unsigned long long)img.sym[i].addr);
+	}
+	if (to == NULL) {
+		fputs(sb_str(&out), stdout);
+	} else {
+		FILE *fp = fopen(to, "wb");
+
+		if (fp == NULL || fputs(sb_str(&out), fp) == EOF || fclose(fp) == EOF) {
+			fprintf(stderr, "xcc: cannot write %s\n", to);
+			return 1;
+		}
+	}
+	return 0;
+}
+
 static int
 usage(void)
 {
 	fprintf(stderr, "usage: xcc [-t TARGET] --tree FILE.c\n"
+	    "       xcc [-t TARGET] [--base ADDRESS] --bitcode|--lisp [-o OUT] FILE.c\n"
 	    "       xcc --targets\n");
 	return 2;
 }
@@ -140,12 +207,13 @@ int
 main(int argc, char **argv)
 {
 	const struct cc_target *tg = cc_target_nth(0);
-	const char *path = NULL;
+	const char *path = NULL, *to = NULL;
 	struct cf_unit u;
 	struct sbuf out = {0};
 	char *text;
 	uint32_t i;
-	int a, want_tree = 0;
+	int a, want_tree = 0, want_code = 0;
+	uint64_t base = 0x10000;
 
 	for (a = 1; a < argc; a++) {
 		if (strcmp(argv[a], "--targets") == 0) {
@@ -160,13 +228,21 @@ main(int argc, char **argv)
 			}
 		} else if (strcmp(argv[a], "--tree") == 0) {
 			want_tree = 1;
+		} else if (strcmp(argv[a], "--bitcode") == 0) {
+			want_code = 1;
+		} else if (strcmp(argv[a], "--lisp") == 0) {
+			want_code = 2;
+		} else if (strcmp(argv[a], "-o") == 0 && a + 1 < argc) {
+			to = argv[++a];
+		} else if (strcmp(argv[a], "--base") == 0 && a + 1 < argc) {
+			base = strtoull(argv[++a], NULL, 0);
 		} else if (argv[a][0] != '-' && path == NULL) {
 			path = argv[a];
 		} else {
 			return usage();
 		}
 	}
-	if (path == NULL || !want_tree)
+	if (path == NULL || (!want_tree && !want_code))
 		return usage();
 	text = slurp(path);
 	if (text == NULL) {
@@ -178,6 +254,8 @@ main(int argc, char **argv)
 		fprintf(stderr, "%s\n", sb_str(&u.err));
 		return 1;
 	}
+	if (want_code)
+		return code(&u, tg, base, want_code == 2, to);
 	/* not what the built-in headers declare */
 	for (i = 0; i < u.A.d[0]; i++) {
 		uint32_t n = u.A.lst[u.top + i];
