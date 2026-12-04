@@ -1,12 +1,12 @@
-# cc
+# xcc
 
 C source to the C bitcode of `src/isa/cbc`. It lets a test build its program
 with no toolchain for the guest. It is not in a default build: configure with
-`-DXSPE_BUILD_CC=ON`. The binary is `xspe-cc`.
+`-DXSPE_BUILD_XCC=ON`. The binary is `xcc`.
 
 ```
-xspe-cc [-t TARGET] --tree FILE.c    the tree, a node a line, no handles
-xspe-cc --targets                    the targets it knows
+xcc [-t TARGET] --tree FILE.c    the tree, a node a line, no handles
+xcc --targets                    the targets it knows
 ```
 
 ## What is here
@@ -44,7 +44,7 @@ targets.
 | `mipsel-o32` | ILP32, `long long` and `double` aligned to 8 | signed | 8 bytes |
 | `arm-aapcs` | ILP32, `long long` and `double` aligned to 8 | unsigned | 8 bytes |
 
-`tests/cc` holds what each target gives for `layout.c`. The sizes, the
+`tests/xcc` holds what each target gives for `layout.c`. The sizes, the
 alignment and the sign of `char` of `x86_64-sysv` and `mipsel-o32` agree with
 GCC 15.2 for those targets on the same file. Those of `aarch64-aapcs` and
 `arm-aapcs` are from memory of their ABI documents *(unverified)*.

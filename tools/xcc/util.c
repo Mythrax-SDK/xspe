@@ -14,7 +14,7 @@ xmalloc(size_t n)
 	void *p = malloc(n ? n : 1);
 
 	if (p == NULL) {
-		fprintf(stderr, "cc: out of memory\n");
+		fprintf(stderr, "xcc: out of memory\n");
 		exit(2);
 	}
 	return p;
@@ -26,7 +26,7 @@ xcalloc(size_t n, size_t sz)
 	void *p = calloc(n ? n : 1, sz ? sz : 1);
 
 	if (p == NULL) {
-		fprintf(stderr, "cc: out of memory\n");
+		fprintf(stderr, "xcc: out of memory\n");
 		exit(2);
 	}
 	return p;
@@ -37,7 +37,7 @@ xrealloc(void *p, size_t n)
 {
 	p = realloc(p, n ? n : 1);
 	if (p == NULL) {
-		fprintf(stderr, "cc: out of memory\n");
+		fprintf(stderr, "xcc: out of memory\n");
 		exit(2);
 	}
 	return p;

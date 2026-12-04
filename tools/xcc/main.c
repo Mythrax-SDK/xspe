@@ -2,8 +2,8 @@
 /*
  * cc: the command line.
  *
- *   cc [-t TARGET] --tree FILE.c    the tree, a node a line, no handles
- *   cc --targets                    the targets it knows
+ *   xcc [-t TARGET] --tree FILE.c    the tree, a node a line, no handles
+ *   xcc --targets                    the targets it knows
  */
 #include <stdlib.h>
 #include <string.h>
@@ -131,8 +131,8 @@ slurp(const char *path)
 static int
 usage(void)
 {
-	fprintf(stderr, "usage: cc [-t TARGET] --tree FILE.c\n"
-	    "       cc --targets\n");
+	fprintf(stderr, "usage: xcc [-t TARGET] --tree FILE.c\n"
+	    "       xcc --targets\n");
 	return 2;
 }
 
@@ -155,7 +155,7 @@ main(int argc, char **argv)
 		} else if (strcmp(argv[a], "-t") == 0 && a + 1 < argc) {
 			tg = cc_target_find(argv[++a]);
 			if (tg == NULL) {
-				fprintf(stderr, "cc: no target %s\n", argv[a]);
+				fprintf(stderr, "xcc: no target %s\n", argv[a]);
 				return 2;
 			}
 		} else if (strcmp(argv[a], "--tree") == 0) {
@@ -170,7 +170,7 @@ main(int argc, char **argv)
 		return usage();
 	text = slurp(path);
 	if (text == NULL) {
-		fprintf(stderr, "cc: cannot read %s\n", path);
+		fprintf(stderr, "xcc: cannot read %s\n", path);
 		return 1;
 	}
 	memset(&u, 0, sizeof u);

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* tools/cc's tree: declarations, each statement, each kind of expression */
+/* tools/xcc's tree: declarations, each statement, each kind of expression */
 #include <stdint.h>
 
 #define SCALE(x) ((x) << SHIFT)
