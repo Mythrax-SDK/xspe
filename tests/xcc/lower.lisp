@@ -1,8 +1,8 @@
-;;;; lower.lisp - a C program lowered by tools/cc, run by the C bitcode's interpreter.
+;;;; lower.lisp - a C program lowered by tools/xcc, run by the C bitcode's interpreter.
 ;;;; SPDX-License-Identifier: GPL-3.0-or-later
 ;;;;
-;;;; The image and +cc-check+ come from xspe-cc --lisp on tests/cc/lower.c,
-;;;; written at build time. check(k) is called for each k as tools/cc's
+;;;; The image and +cc-check+ come from xcc --lisp on tests/xcc/lower.c,
+;;;; written at build time. check(k) is called for each k as tools/xcc's
 ;;;; convention has it: the argument in r0, the return address in r254 (a
 ;;;; halt), the stack in r255, the result in r0.
 (in-package :isa.cbc)

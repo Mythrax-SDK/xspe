@@ -188,7 +188,7 @@ src/isa/rsx       the RSX (GPU): methods on the abstract graphics state, the FIF
 src/isa/x86       x86-64: encodings and semantics (gen/ from the SDM), cost models
 src/isa/spirv     SPIR-V: encodings and semantics (gen/ from the grammar), cost models
 src/isa/rv64      RISC-V RV64: the skeleton of a new ISA in both roles (gen/ from riscv-opcodes; isa.md)
-src/isa/cbc       the C bitcode: what tools/cc lowers C to (a guest so far)
+src/isa/cbc       the C bitcode: what tools/xcc lowers C to (a guest so far)
 src/isa/mips      MIPS: the PS1's R3000A and the PS2's R5900 as models of one description (gen/ from binutils)
 src/isa/m68k      the Motorola 680x0: the 68000 to the 68060, the CPU32 and the SCC68070 as models of one
                   description (gen/ from binutils, tools/m68kgen); a guest ISA, no machine yet
@@ -233,7 +233,7 @@ src/rec           the recompiler (x86-64 host): the core, pair glue
 src/run           around a machine in the emulator binary: the command line, settings,
                   pacing to real time; the machine's entry is src/sys/<machine>/main.lisp
 tools/ctil        the transpiler (C99): src/, lisp/prelude.lisp, resolute/
-tools/cc          the C compiler to the C bitcode (C99), built with -DXSPE_BUILD_CC=ON
+tools/xcc          the C compiler to the C bitcode (C99), built with -DXSPE_BUILD_XCC=ON
 tools/*gen        the generators of committed Lisp (sdmgen, spvgen, vkgen, rvgen, costgen)
 tests             ctest, mirroring src/ (tests/isa/ppc, tests/sys/ps3/lv2, tests/sys/ps1, ...)
 cmake             cpmutil, the dependency glue, the build's Vulkan limits (vklimits, vkdevice),

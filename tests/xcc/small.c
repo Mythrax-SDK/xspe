@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* tools/cc's bitcode, a word a line: a loop, a call, a frame, an object */
+/* tools/xcc's bitcode, a word a line: a loop, a call, a frame, an object */
 #include <stdint.h>
 
 static const uint8_t table[4] = {10, 20, 30, 250};

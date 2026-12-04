@@ -2,13 +2,13 @@
 /*
  * cc: the command line.
  *
- *   cc [-t TARGET] --tree FILE.c    the tree, a node a line, no handles
- *   cc [-t TARGET] [--base ADDRESS] --bitcode FILE.c
+ *   xcc [-t TARGET] --tree FILE.c    the tree, a node a line, no handles
+ *   xcc [-t TARGET] [--base ADDRESS] --bitcode FILE.c
  *                                   the bitcode, a word a line, then the data
- *   cc [-t TARGET] [--base ADDRESS] --lisp [-o OUT] FILE.c
+ *   xcc [-t TARGET] [--base ADDRESS] --lisp [-o OUT] FILE.c
  *                                   the same words as a Lisp file for the
  *                                   tests of src/isa/cbc
- *   cc --targets                    the targets it knows
+ *   xcc --targets                    the targets it knows
  */
 #include <stdlib.h>
 #include <string.h>
@@ -157,7 +157,7 @@ code(struct cf_unit *u, const struct cc_target *tg, uint64_t base, int lisp,
 		return 1;
 	}
 	if (lisp) {
-		sb_printf(&out, ";;;; made by xspe-cc --lisp from %s: do not edit\n"
+		sb_printf(&out, ";;;; made by xcc --lisp from %s: do not edit\n"
 		    "(in-package :isa.cbc)\n(defconstant +cc-base+ #x%llX)\n"
 		    "(defconstant +cc-words+ %u)\n(defparameter *cc-image*\n"
 		    "  (coerce (cbc-assemble\n           '(", file,
@@ -187,7 +187,7 @@ code(struct cf_unit *u, const struct cc_target *tg, uint64_t base, int lisp,
 		FILE *fp = fopen(to, "wb");
 
 		if (fp == NULL || fputs(sb_str(&out), fp) == EOF || fclose(fp) == EOF) {
-			fprintf(stderr, "cc: cannot write %s\n", to);
+			fprintf(stderr, "xcc: cannot write %s\n", to);
 			return 1;
 		}
 	}
@@ -197,9 +197,9 @@ code(struct cf_unit *u, const struct cc_target *tg, uint64_t base, int lisp,
 static int
 usage(void)
 {
-	fprintf(stderr, "usage: cc [-t TARGET] --tree FILE.c\n"
-	    "       cc [-t TARGET] [--base ADDRESS] --bitcode|--lisp [-o OUT] FILE.c\n"
-	    "       cc --targets\n");
+	fprintf(stderr, "usage: xcc [-t TARGET] --tree FILE.c\n"
+	    "       xcc [-t TARGET] [--base ADDRESS] --bitcode|--lisp [-o OUT] FILE.c\n"
+	    "       xcc --targets\n");
 	return 2;
 }
 
@@ -223,7 +223,7 @@ main(int argc, char **argv)
 		} else if (strcmp(argv[a], "-t") == 0 && a + 1 < argc) {
 			tg = cc_target_find(argv[++a]);
 			if (tg == NULL) {
-				fprintf(stderr, "cc: no target %s\n", argv[a]);
+				fprintf(stderr, "xcc: no target %s\n", argv[a]);
 				return 2;
 			}
 		} else if (strcmp(argv[a], "--tree") == 0) {
@@ -246,7 +246,7 @@ main(int argc, char **argv)
 		return usage();
 	text = slurp(path);
 	if (text == NULL) {
-		fprintf(stderr, "cc: cannot read %s\n", path);
+		fprintf(stderr, "xcc: cannot read %s\n", path);
 		return 1;
 	}
 	memset(&u, 0, sizeof u);

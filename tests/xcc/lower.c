@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* tools/cc's lowering: check(k) is one answer of each kind of expression and
- * statement the bitcode has so far. tests/cc/lower.lisp calls check for each
+/* tools/xcc's lowering: check(k) is one answer of each kind of expression and
+ * statement the bitcode has so far. tests/xcc/lower.lisp calls check for each
  * k and prints what r0 holds. The same file built by a C compiler gives the
  * values the golden file was checked against. */
 #include <stdint.h>

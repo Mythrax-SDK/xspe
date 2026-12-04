@@ -1111,7 +1111,7 @@ code is never translated or copied. Cite the file and the commit.
   `6371648fe1c6258e526a9ee7076be9fa1e2f7b3d` (GPL-3.0-or-later): its C preprocessor and
   lexer (`src/cf_pp.c`), its parser and type checker (`src/cf_parse.c`), their
   tables (`src/cfront.h`) and the buffers and interned names of `src/util.c`,
-  ported as tools/cc (`pp.c`, `parse.c`, `cc.h`, `util.c`).
+  ported as tools/xcc (`pp.c`, `parse.c`, `cc.h`, `util.c`).
 - **[C23]** ISO/IEC 9899:2024, *Programming languages - C*, as its last public
   working draft N3220 (2024-02-22), https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3220.pdf.
   6.3.1.3 (conversions of integers), 6.5.5 to 6.5.12 (the operators): what each
