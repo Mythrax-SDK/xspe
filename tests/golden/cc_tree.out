@@ -1,0 +1,132 @@
+typedef point : struct point
+empty
+decl table : const unsigned char [4]
+  init : const unsigned char [4]
+    cast implicit : unsigned char
+      num 1 : int
+    cast implicit : unsigned char
+      num 2 : int
+    cast implicit : unsigned char
+      num 3 : int
+    cast implicit : unsigned char
+      num 4 : int
+decl origin : struct point
+  init : struct point
+    num 1 : int
+    neg : int
+      num 1 : int
+func sum : unsigned int (const unsigned char *, unsigned long)
+  block
+    decl s : unsigned int
+      cast implicit : unsigned int
+        num 0 : int
+    decl i : unsigned long
+    for
+      expr
+        assign = : unsigned long
+          id i : unsigned long
+          num 0 : int
+      bin < : int
+        id i : unsigned long
+        id n : unsigned long
+      postinc : unsigned long
+        id i : unsigned long
+      expr
+        assign + : unsigned int
+          id s : unsigned int
+          index : const unsigned char
+            id p : const unsigned char *
+            id i : unsigned long
+    return
+      id s : unsigned int
+func walk : int (struct point *, enum colour, double)
+  block
+    decl k : int
+      num 0 : int
+    while
+      land : int
+        bin > : int
+          arrow x : int
+            id p : struct point *
+          num 0 : int
+        bin < : int
+          id k : int
+          num 8 : int
+      block
+        expr
+          assign - : int
+            arrow x : int
+              id p : struct point *
+            bin << : int
+              num 1 : int
+              num 3 : int
+        expr
+          postinc : int
+            id k : int
+    do
+      block
+        expr
+          assign = : int
+            arrow y : int
+              id p : struct point *
+            bin % : int
+              bin / : int
+                bin * : int
+                  arrow y : int
+                    id p : struct point *
+                  num 3 : int
+                num 2 : int
+              num 7 : int
+      predec : int
+        id k : int
+    switch
+      id c : enum colour
+      block
+        case 0
+          return
+            cast : int
+              call : unsigned int
+                id sum : unsigned int (const unsigned char *, unsigned long)
+                id table : const unsigned char [4]
+                num 4 : unsigned long
+        case 4
+          case 5
+            break
+        default
+          goto out
+    if
+      lor : int
+        bin > : int
+          id f : double
+          fnum 0x1.8p+0 : float
+        lnot : int
+          id p : struct point *
+      expr
+        assign = : int
+          id k : int
+          cond : int
+            member x : int
+              id origin : struct point
+            bnot : int
+              id k : int
+            neg : int
+              id k : int
+      expr
+        assign = : int
+          id k : int
+          bin ^ : int
+            cast : int
+              bin * : double
+                id f : double
+                num 2 : int
+            bin == : int
+              id c : enum colour
+              num 5 : int
+    label out
+      return
+        comma : int
+          id k : int
+          deref : int
+            addr : int *
+              id k : int
+[exit 0]

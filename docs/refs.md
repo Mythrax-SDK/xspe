@@ -1107,6 +1107,11 @@ code is never translated or copied. Cite the file and the commit.
 - **[PS3AUTO]** RPCS3's PS3 autotests, https://github.com/RPCS3/ps3autotests,
   commit `b5cff063354cbfaa8027621f39561e4a2a1543dc` (2022-01-16). Expected
   outputs from real hardware (tests/sys/ps3/auto).
+- **[UCAS-CFRONT]** ucas's cfront, https://github.com/scarletnx/ucas, commit
+  `6371648fe1c6258e526a9ee7076be9fa1e2f7b3d` (GPL-3.0-or-later): its C preprocessor and
+  lexer (`src/cf_pp.c`), its parser and type checker (`src/cf_parse.c`), their
+  tables (`src/cfront.h`) and the buffers and interned names of `src/util.c`,
+  ported as tools/cc (`pp.c`, `parse.c`, `cc.h`, `util.c`).
 - **[UCAS]** ucas, commit `526ad07c908c275242f399a13f96fa54166b101c`
   (2026-12-01): the x86-64, GT 1030, RTX 3060 Ti (ga104), Steam Deck
   (vangogh) and RTX 4090 cost tables, and the generic CPU and GPU models

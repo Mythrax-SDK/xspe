@@ -1,0 +1,45 @@
+empty
+empty
+decl sizes : unsigned long [14]
+  init : unsigned long []
+    num 1 : unsigned long
+    num 2 : unsigned long
+    num 4 : unsigned long
+    num 8 : unsigned long
+    num 8 : unsigned long
+    num 8 : unsigned long
+    num 4 : unsigned long
+    num 8 : unsigned long
+    num 16 : unsigned long
+    num 40 : unsigned long
+    num 8 : unsigned long
+    num 16 : unsigned long
+    num 8 : unsigned long
+    num 8 : unsigned long
+decl char_is_signed : int
+  bin < : int
+    cast : char
+      neg : int
+        num 1 : int
+    num 0 : int
+decl wide : long
+  num 2147483648 : long
+decl hex : unsigned long
+  cast implicit : unsigned long
+    num 2147483648 : unsigned int
+decl a_size : unsigned long
+  num -1 : unsigned long
+decl a_difference : long
+decl a_pointer : long
+  num 9223372036854775807 : long
+decl a_quad : long
+  neg : long
+    num 1 : long
+decl a_word : unsigned int
+  num 4294967295 : unsigned int
+decl a_long : long
+  num 9223372036854775807 : long
+decl a_char : int
+  neg : int
+    num 128 : int
+[exit 0]
