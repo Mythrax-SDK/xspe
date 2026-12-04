@@ -160,6 +160,9 @@ check(uint32_t k)
 	case 31: return 0x8000000000000000 / 3 + (uint64_t)((int64_t)-9000000000 / 7);
 	case 32: return length("hello, \"C\"\t!") * 100000 + length(buf) * 10000 + sizeof msg * 1000 +
 	    (uint64_t)msg[1] + "abc"[2] + sizeof "a\\b" * 100 + (uint64_t)three[2] + (uint64_t)buf[7];
+	case 33: i = 3; n = 4; return (uint64_t)(fact(i) + i * 100 + fact(n + i) % 1000 * 1000 + twice(fact, i) + n);
+	case 34: n = 0; for (i = 0; i < 4; i++) { int32_t sq = i * i; n += fact(sq % 5) + sq; } return (uint64_t)(n + i);
+	case 35: { uint64_t acc = 1; uint8_t j; for (j = 250; j != 4; j++) acc = acc * 31 + j; return acc + length(msg) + j; }
 	}
 	return 0xDEAD;
 }

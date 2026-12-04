@@ -262,6 +262,6 @@ struct cc_image {
 	uint32_t nsym;
 };
 int cc_lower(struct cf_unit *u, const struct cc_target *tg, uint64_t base,
-    struct cc_image *img, struct sbuf *listing);
+    struct cc_image *img, struct sbuf *listing, int objects_in_registers);
 
 #endif
