@@ -1,24 +1,24 @@
 ;; The C bitcode's semantics on sample values: each instruction run once
 ;; through the executor, the results checked against what C gives for the
 ;; operator at that width ([C23] 6.5), and what the bitcode defines where C
-;; does not (src/isa/cc/int.lisp)
-(in-package :isa.cc)
+;; does not (src/isa/cbc/int.lisp)
+(in-package :isa.cbc)
 
 (defvar *fails* 0)
 
 (defun run1 (cpu name &rest fields)
   "run instruction NAME with FIELDS (a plist) on CPU at pc #x1000"
-  (setf (cc-pc cpu) #x1000 (cc-npc cpu) #x1008 (cc-exc cpu) 0)
-  (cc-execute cpu (apply #'isa-encode 'cc name fields))
+  (setf (cbc-pc cpu) #x1000 (cbc-npc cpu) #x1008 (cbc-exc cpu) 0)
+  (cbc-execute cpu (apply #'isa-encode 'cbc name fields))
   cpu)
 
 (defun want (what got expected)
   (format t "~34A ~16,'0X~:[  WRONG, want ~16,'0X~;~]~%" what got (= got expected) expected)
   (unless (= got expected) (incf *fails*)))
 
-(let ((cpu (make-cc)))
-  (flet ((r (n) (aref (cc-r cpu) n))
-         (setr (n v) (setf (aref (cc-r cpu) n) v)))
+(let ((cpu (make-cbc)))
+  (flet ((r (n) (aref (cbc-r cpu) n))
+         (setr (n v) (setf (aref (cbc-r cpu) n) v)))
     (setr 1 #xFFFFFFFFFFFFFFFF) (setr 2 5) (setr 3 #x80) (setr 4 #x1234567890ABCDEF)
     (setr 5 #x80000000) (setr 6 70) (setr 7 0)
     ;; arithmetic modulo 2^W: the sources' low W bits, the result zero-extended
@@ -41,12 +41,12 @@
     (run1 cpu 'rems32 :rd 10 :ra 5 :rb 1) (want "rems32 INT_MIN % -1" (r 10) 0)
     ;; a division by zero raises, and the destination keeps its value
     (setr 10 77)
-    (run1 cpu 'divu64 :rd 10 :ra 2 :rb 7) (want "divu64 by 0: the exception" (cc-exc cpu) +exc-divide+)
+    (run1 cpu 'divu64 :rd 10 :ra 2 :rb 7) (want "divu64 by 0: the exception" (cbc-exc cpu) +exc-divide+)
     (want "divu64 by 0: rd kept" (r 10) 77)
-    (run1 cpu 'rems8 :rd 10 :ra 2 :rb 7) (want "rems8 by 0: the exception" (cc-exc cpu) +exc-divide+)
+    (run1 cpu 'rems8 :rd 10 :ra 2 :rb 7) (want "rems8 by 0: the exception" (cbc-exc cpu) +exc-divide+)
     ;; a divisor that is zero in its low W bits only
     (setr 9 #x100)
-    (run1 cpu 'divu8 :rd 10 :ra 2 :rb 9) (want "divu8 by 256: the exception" (cc-exc cpu) +exc-divide+)
+    (run1 cpu 'divu8 :rd 10 :ra 2 :rb 9) (want "divu8 by 256: the exception" (cbc-exc cpu) +exc-divide+)
     (run1 cpu 'divu16 :rd 10 :ra 9 :rb 2) (want "divu16 256 / 5" (r 10) 51)
     ;; bitwise
     (run1 cpu 'and16 :rd 11 :ra 4 :rb 1) (want "and16" (r 11) #xCDEF)
@@ -92,26 +92,26 @@
     (run1 cpu 'st8 :ra 16 :rb 1 :imm #xFFF9)
     (run1 cpu 'ld32 :rd 17 :ra 16 :imm #xFFF8) (want "ld32 after st8 at -7" (r 17) #x90ABFFEF)
     ;; control flow: taken to pc + offset, else npc stays pc + 8
-    (run1 cpu 'br :imm #xFFFFFFF0) (want "br -16" (cc-npc cpu) #xFF0)
-    (run1 cpu 'bnz :ra 2 :imm 64) (want "bnz taken" (cc-npc cpu) #x1040)
-    (run1 cpu 'bnz :ra 7 :imm 64) (want "bnz not taken" (cc-npc cpu) #x1008)
-    (run1 cpu 'bz :ra 7 :imm 64) (want "bz taken" (cc-npc cpu) #x1040)
-    (run1 cpu 'call :imm 800) (want "call: npc" (cc-npc cpu) #x1320)
+    (run1 cpu 'br :imm #xFFFFFFF0) (want "br -16" (cbc-npc cpu) #xFF0)
+    (run1 cpu 'bnz :ra 2 :imm 64) (want "bnz taken" (cbc-npc cpu) #x1040)
+    (run1 cpu 'bnz :ra 7 :imm 64) (want "bnz not taken" (cbc-npc cpu) #x1008)
+    (run1 cpu 'bz :ra 7 :imm 64) (want "bz taken" (cbc-npc cpu) #x1040)
+    (run1 cpu 'call :imm 800) (want "call: npc" (cbc-npc cpu) #x1320)
     (want "call: r254" (r 254) #x1008)
     (setr 18 #x4000)
-    (run1 cpu 'callr :ra 18) (want "callr: npc" (cc-npc cpu) #x4000)
-    (run1 cpu 'jr :ra 254) (want "jr 254: a return" (cc-npc cpu) #x1008)
+    (run1 cpu 'callr :ra 18) (want "callr: npc" (cbc-npc cpu) #x4000)
+    (run1 cpu 'jr :ra 254) (want "jr 254: a return" (cbc-npc cpu) #x1008)
     ;; a call through r254 itself goes to its old value
     (setr 254 #x5000)
-    (run1 cpu 'callr :ra 254) (want "callr 254: npc" (cc-npc cpu) #x5000)
+    (run1 cpu 'callr :ra 254) (want "callr 254: npc" (cbc-npc cpu) #x5000)
     (want "callr 254: r254" (r 254) #x1008)
-    (run1 cpu 'halt) (want "halt" (cc-exc cpu) +exc-halt+)
+    (run1 cpu 'halt) (want "halt" (cbc-exc cpu) +exc-halt+)
     ;; no instruction: a register field's high byte set, an opcode with none
-    (setf (cc-exc cpu) 0)
-    (cc-execute cpu (logior (apply #'isa-encode 'cc 'add64 '(:rd 1 :ra 2 :rb 3)) (ash 1 40)))
-    (want "a register number above 255" (cc-exc cpu) +exc-illegal+)
-    (setf (cc-exc cpu) 0)
-    (cc-execute cpu (ash #xFF 56))
-    (want "opcode #xFF" (cc-exc cpu) +exc-illegal+)))
+    (setf (cbc-exc cpu) 0)
+    (cbc-execute cpu (logior (apply #'isa-encode 'cbc 'add64 '(:rd 1 :ra 2 :rb 3)) (ash 1 40)))
+    (want "a register number above 255" (cbc-exc cpu) +exc-illegal+)
+    (setf (cbc-exc cpu) 0)
+    (cbc-execute cpu (ash #xFF 56))
+    (want "opcode #xFF" (cbc-exc cpu) +exc-illegal+)))
 
 (format t "~D wrong~%" *fails*)

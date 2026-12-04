@@ -104,7 +104,7 @@ machine unless it is one:
 |---|---|
 | `CORE` | `src/core`: the whole vocabulary, including `cpu` and `insn`, the variables of every `definsn` body |
 | `LIB` | `src/lib`: file formats and codecs, guest structs |
-| `ISA.PPC`, `ISA.SPU`, `ISA.RSX`, `ISA.X86`, `ISA.SPIRV`, `ISA.VK`, `ISA.RV64`, `ISA.CC`, `ISA.MIPS`, `ISA.M68K`, `ISA.M6502`, `ISA.SH`, `ISA.RDNA`, `ISA.USSE` | `src/isa/<isa>`: one per ISA, whatever its role in a build |
+| `ISA.PPC`, `ISA.SPU`, `ISA.RSX`, `ISA.X86`, `ISA.SPIRV`, `ISA.VK`, `ISA.RV64`, `ISA.CBC`, `ISA.MIPS`, `ISA.M68K`, `ISA.M6502`, `ISA.SH`, `ISA.RDNA`, `ISA.USSE` | `src/isa/<isa>`: one per ISA, whatever its role in a build |
 | `SYS.PS3.LV2`, `SYS.PS3.LOADER` | `src/sys/ps3/lv2`, `src/sys/ps3/loader`: the PS3's firmware and loader |
 | `SCHED` | `src/sched`: the thread machinery that LV2 and Horizon's kernel use (src/sched/README.md) |
 | `SYS.HORIZON.KERNEL` | `src/sys/horizon/kernel`: Horizon's kernel, its threads and their synchronization |

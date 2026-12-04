@@ -1115,7 +1115,7 @@ code is never translated or copied. Cite the file and the commit.
 - **[C23]** ISO/IEC 9899:2024, *Programming languages - C*, as its last public
   working draft N3220 (2024-02-22), https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3220.pdf.
   6.3.1.3 (conversions of integers), 6.5.5 to 6.5.12 (the operators): what each
-  instruction of the C bitcode does (src/isa/cc), from memory of the text *(unverified)*.
+  instruction of the C bitcode does (src/isa/cbc), from memory of the text *(unverified)*.
 - **[UCAS]** ucas, commit `526ad07c908c275242f399a13f96fa54166b101c`
   (2026-12-01): the x86-64, GT 1030, RTX 3060 Ti (ga104), Steam Deck
   (vangogh) and RTX 4090 cost tables, and the generic CPU and GPU models

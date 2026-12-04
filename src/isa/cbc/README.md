@@ -1,6 +1,6 @@
-# src/isa/cc: the C bitcode
+# src/isa/cbc: the C bitcode
 
-Package `ISA.CC`. This is the instruction set that `tools/cc` lowers C to. It
+Package `ISA.CBC`. This is the instruction set that `tools/cc` lowers C to. It
 is ours: this file and the comments of the Lisp files are its specification.
 It is an ISA as the others are, so ctil makes from it an interpreter now and,
 with a pair, a recompiler onto a CPU: a program in C becomes machine code

@@ -24,19 +24,19 @@
 ;;;; 32-bit one (li, lih, branches, calls). A word that is no instruction
 ;;;; raises :illegal.
 
-(in-package :isa.cc)
+(in-package :isa.cbc)
 
-(defisa cc :width 64 :endian :little :state cc
-  :doc "the C bitcode: what tools/cc lowers C to (src/isa/cc/README.md)")
+(defisa cbc :width 64 :endian :little :state cbc
+  :doc "the C bitcode: what tools/cc lowers C to (src/isa/cbc/README.md)")
 
-(defstruct (cc (:conc-name cc-))
+(defstruct (cbc (:conc-name cbc-))
   (r (make-array 256 :element-type '(unsigned-byte 64) :initial-element 0)
    :type (simple-array (unsigned-byte 64) (256)))
   (pc 0 :type (unsigned-byte 64))       ; the instruction being executed
   (npc 0 :type (unsigned-byte 64))      ; the next one (a taken branch writes it)
   (exc 0 :type (unsigned-byte 8)))      ; a pending exception, polled by the run loop
 
-;;; pending exceptions (cc-exc)
+;;; pending exceptions (cbc-exc)
 (defconstant +exc-none+ 0)
 (defconstant +exc-illegal+ 1)           ; no instruction has this encoding
 (defconstant +exc-divide+ 2)            ; a division by zero, which C leaves undefined
@@ -47,26 +47,26 @@
 (defconstant +reg-lr+ 254)
 (defconstant +reg-sp+ 255)
 
-(defexceptions cc :place (cc-exc cpu)
+(defexceptions cbc :place (cbc-exc cpu)
   :kinds ((:illegal +exc-illegal+) (:divide-error +exc-divide+) (:breakpoint +exc-halt+)))
-(defregs cc (gpr :count 256 :width 64 :role :gpr :slot cc-r))
-(defcontrol cc :pc (cc-pc cpu) :npc (cc-npc cpu) :addr-width 64 :insn-bytes 8 :rel-base :pc)
-(defmem cc :order :le :addr-width 64)
+(defregs cbc (gpr :count 256 :width 64 :role :gpr :slot cbc-r))
+(defcontrol cbc :pc (cbc-pc cpu) :npc (cbc-npc cpu) :addr-width 64 :insn-bytes 8 :rel-base :pc)
+(defmem cbc :order :le :addr-width 64)
 
 ;; an N-bit access at address A for code outside an instruction (loaders, tests)
-(defmacro cc-load (n a) `(with-isa (cc) (mem ,n ,a)))
-(defmacro cc-store (n a v) `(with-isa (cc) (set-mem ,n ,a ,v)))
+(defmacro cbc-load (n a) `(with-isa (cbc) (mem ,n ,a)))
+(defmacro cbc-store (n a v) `(with-isa (cbc) (set-mem ,n ,a ,v)))
 
 ;;; ---- the shapes of an encoding -------------------------------------------------------
 ;;; Each takes the opcode and the width code as bit strings.
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
-  (defun cc-bits (value n)
+  (defun cbc-bits (value n)
     "VALUE as N binary digits"
     (format nil "~v,'0B" n value))
-  (defun cc-shape (shape op w)
+  (defun cbc-shape (shape op w)
     "the encoding string of SHAPE for opcode OP and width code W"
-    (let ((head (format nil "~A ~A 0000 " (cc-bits op 8) (cc-bits w 4))))
+    (let ((head (format nil "~A ~A 0000 " (cbc-bits op 8) (cbc-bits w 4))))
       (concatenate 'string head
         (ecase shape
           (:dab "00000000 rd:8 00000000 ra:8 00000000 rb:8")     ; rd <- ra op rb
@@ -78,21 +78,21 @@
           (:i   "0000000000000000 imm:32")                       ; a branch, a call
           (:a   "0000000000000000 00000000 ra:8 0000000000000000") ; a jump through ra
           (:none "0000000000000000 0000000000000000 0000000000000000")))))
-  (defun cc-width-name (name bits)
-    (intern (format nil "~A~D" (symbol-name name) bits) :isa.cc)))
+  (defun cbc-width-name (name bits)
+    (intern (format nil "~A~D" (symbol-name name) bits) :isa.cbc)))
 
-;; (defcc name op shape (:asm ...) (:doc ...) body...): one instruction with no width
-(defmacro defcc (name op shape &rest options-and-body)
-  `(definsn cc ,name ,(cc-shape shape op 0) ,@options-and-body))
+;; (defcbc name op shape (:asm ...) (:doc ...) body...): one instruction with no width
+(defmacro defcbc (name op shape &rest options-and-body)
+  `(definsn cbc ,name ,(cbc-shape shape op 0) ,@options-and-body))
 
-;; (defccw name op shape (:asm "name" ...) (:doc ...) body...): the instruction at each
+;; (defcbcw name op shape (:asm "name" ...) (:doc ...) body...): the instruction at each
 ;; width, NAME8 NAME16 NAME32 NAME64, with W bound to the width in bits in the body and
 ;; the mnemonic followed by the width; W is replaced in the body as the macro expands
-(defmacro defccw (name op shape (asm-key mnemonic &rest operands) doc &body body)
+(defmacro defcbcw (name op shape (asm-key mnemonic &rest operands) doc &body body)
   (declare (ignore asm-key))
   `(progn
      ,@(loop for bits in '(8 16 32 64) for code from 0
-             collect `(definsn cc ,(cc-width-name name bits) ,(cc-shape shape op code)
+             collect `(definsn cbc ,(cbc-width-name name bits) ,(cbc-shape shape op code)
                         (:asm ,(format nil "~A~D" mnemonic bits) ,@operands)
                         ,doc
                         ,@(subst bits 'w body)))))
