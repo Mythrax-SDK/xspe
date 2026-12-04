@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* tools/cc's types: what the target decides, as sizeof and _Alignof give it */
+/* tools/xcc's types: what the target decides, as sizeof and _Alignof give it */
 struct mixed {
 	char c;
 	long l;

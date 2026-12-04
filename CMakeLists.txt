@@ -69,9 +69,9 @@ if(XSPE_REGEN)
         add_subdirectory(tools/costgen)
     endif()
 endif()
-# the C compiler to the C bitcode (tools/cc): not built by default
-option(XSPE_BUILD_CC "build tools/cc, the C compiler to the C bitcode of src/isa/cbc" OFF)
-if(XSPE_BUILD_CC)
-    add_subdirectory(tools/cc)
+# the C compiler to the C bitcode (tools/xcc): not built by default
+option(XSPE_BUILD_XCC "build tools/xcc, the C compiler to the C bitcode of src/isa/cbc" OFF)
+if(XSPE_BUILD_XCC)
+    add_subdirectory(tools/xcc)
 endif()
 add_subdirectory(tests)
