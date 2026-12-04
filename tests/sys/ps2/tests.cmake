@@ -44,6 +44,8 @@ xspe_eval_test(ps2_ds2 ${ps2_files} ${ps2_t}/ds2.lisp)
 xspe_eval_test(ps2_mcard ${ps2_files} ${ps2_t}/mcard.lisp)
 # the IOP's root counters through their registers
 xspe_eval_test(ps2_iopcnt ${ps2_files} ${ps2_t}/iopcnt.lisp)
+# the SPU2 on the bus, its DMA channels 4 and 7, its line 9 and its clock
+xspe_eval_test(ps2_spu2 ${ps2_files} ${ps2_t}/spu2.lisp)
 # dmacman, vblank, thfpool, modload, secrman, timrman, cdvdman and ioman, called as imports
 xspe_eval_test(ps2_iopk2 ${ps2_files} ${ps2_t}/irx.lisp ${ps2_t}/iopk2.lisp)
 

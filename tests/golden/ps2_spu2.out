@@ -1,0 +1,33 @@
+ok the program returns STATX after it: 0
+ok its four halfwords are in the sound RAM at 2800h
+ok STATX in the manual mode: bit 7 set, bit 10 clear
+ok ATTR as left, TSA stepped
+ok a 32-bit write is two registers: TSA 23000h
+ok a byte is half of one
+ok the common registers, and core 1's at 400h
+ok none of these counted as not modelled
+ok channel 4 to the SPU2: 64 halfwords at TSA 4000h
+ok done: CHCR's start bit clear, DICR's flag 28 and master flag, line 3
+ok STATX: DMA ready, not running; TSA 4040h
+ok channel 4 from the SPU2: 32 halfwords from 4002h in the IOP's RAM
+ok done the same way
+ok channel 4 not enabled in DICR: done, no flag, no line
+ok channel 7 to core 1's TSA 10000h
+ok done: CHCR's start bit clear, DICR2's flag 24, DICR's master flag, line 3
+ok the port below IRQA: no line
+ok the port at IRQA: line 9, IRQINFO 4
+ok again before ATTR.6 clears it: no line
+ok ATTR.6 clear: IRQINFO 0
+ok a DMA over IRQA: line 9 beside the DMA line
+ok a block with both halves free: done at once
+ok a second: done at once, in the other half
+ok a third: it stays started, no line, STATX.10 set
+ok the IOP's next event: the cycle the half playing frees, 256 samples on
+ok a cycle before: still started
+ok at it: done, its flag and line 3, the block in half 0
+ok no event of the SPU2 left
+ok a block with both halves filled: it waits
+ok ADMAS written 0: it ends, with its flag and line
+ok still none counted as not modelled
+ok after the IOP's reset: ATTR 0, STATX 80h, no event
+[exit 0]

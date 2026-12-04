@@ -1,0 +1,61 @@
+ok reset: STATX 80h on both cores, TSA 0, no interrupt, no DMA end
+ok a voice's register of each core, a core's own, a common one: kept
+ok STATX is not written
+ok ENDX written: 0
+ok TSA ABCDEh: its halves read back
+ok TSA's high half keeps 4 bits
+ok core 1's TSA is its own
+ok three halfwords through 1ACh: at 2800h on
+ok TSA stepped by three
+ok core 1's port, 5ACh: at its TSA
+ok the port at FFFFFh: TSA wraps to 0
+ok ATTR 0, no DMA running: STATX.7 clear (libsd's reset waits for STATX and 7FFh = 0)
+ok ATTR 8000h: its transfer mode still 0, STATX 0
+ok the manual mode (ATTR.4-5 = 1): STATX.7 set, STATX.10 clear (the port is never busy)
+ok from one mode to another: STATX kept
+ok the mode back to 0: STATX.7 clear
+ok core 1's STATX is its own
+ok core 1's ATTR, 59Ah: its STATX
+ok a DMA write of 8 halfwords: done at once
+ok they are at 3000h on, TSA stepped
+ok at its end: STATX.10 clear, STATX.7 set (ATTR asks for DMA)
+ok a DMA done at once is not an end to take later
+ok libsd's handler then clears the mode: STATX 0
+ok a DMA with the mode 0: STATX.7 stays clear at its end
+ok a DMA read of 4 halfwords from 3002h: done at once
+ok they are in memory; the rest of it kept; TSA stepped
+ok core 1's DMA write over the top: wraps
+ok IRQA crossed with ATTR.6 clear: no interrupt
+ok ATTR.6 set, the port below IRQA: none yet
+ok the port's halfword at IRQA: IRQINFO.2, the interrupt of core 0
+ok taken once
+ok at IRQA again with IRQINFO.2 still set: no second interrupt
+ok ATTR.6 cleared: IRQINFO.2 clear
+ok enabled again: the interrupt comes again
+ok core 0's DMA over core 1's IRQA: IRQINFO.3, the interrupt of core 1
+ok a DMA read over IRQA: the interrupt too
+ok AutoDMA on core 0, a block: taken at once (both halves free)
+ok its first 256 halfwords at 2000h (left 0), the rest at 2200h (right 0)
+ok TSA is not AutoDMA's; nothing at it
+ok STATX after it: .10 clear, .7 set
+ok a second block: the other half, at once
+ok at 2100h (left 1) and 2300h (right 1)
+ok a third block: no free half, the DMA waits
+ok waiting: STATX.10 set, .7 clear; half 0 still the first block's
+ok the half playing has 256 samples left: the event
+ok 255 samples on: still waiting, 1 to go
+ok 256: half 0 freed and filled with the third block, the DMA ended
+ok its end is taken once
+ok two blocks with one half free: it waits
+ok nothing free yet: half 1 still the second block's, the event 256 on
+ok 256 on: its first block in half 1, not ended
+ok 256 more: its second block in half 0, ended
+ok a block while both halves are filled: it waits
+ok ADMAS written 0: the waiting DMA ends, nothing to wait for
+ok and no half plays: nothing ends later
+ok a DMA with AutoDMA off is a plain one, to TSA
+ok core 1 with ADMAS bit 0 only: a plain DMA
+ok core 1 with ADMAS bit 1: a block at 2400h and 2600h
+ok an AutoDMA block over IRQA (2201h): the interrupt
+ok reset: registers 0, STATX 80h, no AutoDMA, nothing waiting
+[exit 0]
