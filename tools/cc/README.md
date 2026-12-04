@@ -1,8 +1,8 @@
 # cc
 
-C source to the C bitcode of `src/isa/cc`. It lets a test build its program
+C source to the C bitcode of `src/isa/cbc`. It lets a test build its program
 with no toolchain for the guest. It is not in a default build: configure with
-`-DXSPE_CC=ON`. The binary is `xspe-cc`.
+`-DXSPE_BUILD_CC=ON`. The binary is `xspe-cc`.
 
 ```
 xspe-cc [-t TARGET] --tree FILE.c    the tree, a node a line, no handles
@@ -51,7 +51,7 @@ GCC 15.2 for those targets on the same file. Those of `aarch64-aapcs` and
 
 ## Not done
 
-- The lowering to the bitcode, and `src/isa/cc` itself.
+- The lowering to the bitcode, and `src/isa/cbc` itself.
 - Inline assembly, which the bitcode will carry with its operands, and
   `tools/as`.
 - The layout of bit-fields is the System V x86-64 one for all targets.
