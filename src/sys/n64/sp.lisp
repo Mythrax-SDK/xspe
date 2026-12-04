@@ -129,7 +129,7 @@
       (dotimes (k (ash (+ length 1) -3))
         (let ((m (+ bank (logand (+ mem (* 8 k)) #xFFF))) (d (+ dram (* 8 k))))
           (if (= to-rdram 1)
-              (when (< d *rdram-size*) (mem-write 64 d (mem-read 64 m)))
+              (when (< d *rdram-size*) (mem-write 64 d (mem-read 64 m)) (code-write d))
               (mem-write 64 m (if (< d *rdram-size*) (mem-read 64 d) 0)))))
       (setq mem (logand (+ mem length 1) #xFFF) dram (+ dram length 1 skip)))
     (setq *sp-mem-addr* (logior (logand *sp-mem-addr* #x1000) mem)

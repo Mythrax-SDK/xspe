@@ -1,0 +1,11 @@
+OTC 8000h words: CHCR in the next instruction            00000002
+OTC 8000h words: the clock during the store              00008000
+OTC 8000h words: the first entry                         0011FFF8
+OTC 8000h words: the last entry                          00FFFFFF
+OTC 8000h words: DICR's flag 30 and bit 31               00000003
+OTC 8000h words: IRQ3                                    00000001
+SyncMode 1: CHCR in the next instruction                 01000201
+SyncMode 1: the clock during the store                   00000000
+SyncMode 1: CHCR after its event                         00000201
+0 wrong
+[exit 0]

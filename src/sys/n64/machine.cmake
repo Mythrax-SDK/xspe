@@ -3,7 +3,9 @@
 # signal processor (the same ISA, model rsp) and display processor
 # (src/isa/rdp); the hardware around them (src/sys/n64/files.cmake,
 # README.md). Its guests run in their interpreters (the interp switch: no
-# MIPS -> x86-64 recompiler yet); every CPU access goes through the N64's
+# MIPS -> x86-64 recompiler yet; on an IA-32 host, XSPE_HOST=i386,
+# -DXSPE_MACHINE_INTERP=OFF runs the VR4300 in recompiled blocks,
+# src/rec/mipsi386.lisp); every CPU access goes through the N64's
 # memory map with a physical address (the mips-bus switch,
 # src/isa/mips/bus.lisp); the presenter (src/present) shows the VI's
 # picture (present.lisp, show.lisp).

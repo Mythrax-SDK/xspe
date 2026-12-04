@@ -20,6 +20,7 @@ that rasterizes into memory.
 | `cost.lisp` | the cost model (`:role :gpu`, graphics clocks) |
 | `plan.lisp` | `vd-op-plan`: the presenter's operations onto instructions, or refused with a reason |
 | `host.lisp` | the card through PCI: the steps described (`vd-card-open`), a resolute's primitives as `defhost` (tools/ctil/resolute/voodoo: FreeBSD) |
+| `display.lisp` | the card as a display: the video set-up (reset, 640x480 timing, the DAC's PLL, tiles, buffers, gamma, VGA pass-through), a picture through the LFB, the swap; to the reference when there is no card |
 
 src/isel/vd.lisp matches a guest's colour combination onto the colour
 combine unit by search and proof (`vd-combine-match`).
@@ -46,9 +47,13 @@ map 16 MiB uncached) over seven primitives. A DOS resolute must provide:
 first as optn64 does, or the PCI BIOS INT 1Ah B102h), `host-pci-read32`
 and `-write32` (the same ports), `host-phys-map` (DPMI 0800h, or the
 loader's O64_MAPPHYS: uncached pages), `host-phys-unmap`, and the window's
-`host-vd-write32` and `-read32`. Not ready: the card's video set-up (reset,
-timing, PLL through dacData, VGA pass-through: optn64's order) is not yet
-described as DEFVD writes; the CPU side of the hybrid plans (docs/gfx.md)
+`host-vd-write32` and `-read32`. The card's video set-up (reset, timing, PLL
+through dacData, VGA pass-through: optn64's order) is display.lisp's
+`vd-display-open`, written through `vd-out`, which goes to the card or,
+with no card, to the reference (`*vd-ref*`): the same steps run, and are
+tested, on any host. Not described: the DAC is a part of the board, and
+its PLL words are those of the ICS5342-type DAC that 86Box models; another
+board's DAC needs other words. The CPU side of the hybrid plans (docs/gfx.md)
 takes its costs from the host's cost model, so an i386 without SSE needs
 no special case.
 
@@ -74,5 +79,6 @@ is signed and the sum clamped once (MAME clamps the product to 0..255).
 ## Tests (tests/isa/voodoo)
 
 `voodoo_regs` (the tables against the bit rows and optn64's offsets),
+`voodoo_display` (the display's set-up and a picture on the reference),
 `voodoo_regen` (REGEN builds), `voodoo_raster` (hand-computed pixels),
 `voodoo_plan`, `voodoo_combine` (about 9 minutes), `lower_voodoo_lower`.

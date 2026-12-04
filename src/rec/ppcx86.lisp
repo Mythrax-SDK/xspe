@@ -104,7 +104,8 @@
 (defun rec-insn-bytes (insn) (declare (type u32 insn) (ignore insn)) 4)
 (defun rec-block-begin (key) (declare (type u64 key) (ignore key)) nil)
 (defun rec-insn-done (insn fallback) (declare (type u32 insn) (type u8 fallback) (ignore insn fallback)) nil)
-(defun rec-block-end-sync () nil)
+(defun rec-block-end-sync (at) (declare (type u64 at) (ignore at)) nil)
+(defun rec-outside-p (insn) (declare (type u32 insn) (ignore insn)) nil)
 (defun rec-count-one (insn) (declare (type u32 insn)) (rec-native insn nil))
 (defun rec-emit-one (at i insn)
   "INSN at AT, the block's I-th: native, or through the interpreter -> true when native"

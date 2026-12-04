@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The C bitcode (src/isa/cbc/README.md): the instruction set tools/cc lowers C
+# The C bitcode (src/isa/cbc/README.md): the instruction set tools/xcc lowers C
 # to. A guest so far: its state, its integer instructions, the executor and
-# an assembler for tests. No host role: nothing emits it but tools/cc.
+# an assembler for tests. No host role: nothing emits it but tools/xcc.
 list(APPEND XSPE_LISP
     ${CMAKE_CURRENT_LIST_DIR}/package.lisp
     ${CMAKE_CURRENT_LIST_DIR}/state.lisp

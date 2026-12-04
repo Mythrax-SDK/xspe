@@ -91,6 +91,34 @@
     (show "wide[a] = vi[a] (false)"
           (prove-same '(:rf core::wide a) '(:rf core::vi a) :fields '((a . 2))))
     (show "a 16-bit vi register is below 2^16"
-          (prove-same '(b2i (< (:rf core::vi a) 65536)) 1 :fields '((a . 2)))))
+          (prove-same '(b2i (< (:rf core::vi a) 65536)) 1 :fields '((a . 2))))
+    ;; CASE's test is EQL (AArch32's T32ExpandImm); unsupported before the fix
+    (show "eql of integers is ="
+          (prove-same '(if (eql (:rf core::vi a) '3) 1 0) '(b2i (= (:rf core::vi a) 3)) :fields '((a . 2))))
+    (show "eql of integers is = (false)"
+          (prove-same '(if (eql (:rf core::vi a) '3) 1 0) '(b2i (= (:rf core::vi a) 2)) :fields '((a . 2)))))
   (format t "no ISA in scope: ~(~A~)~%"
           (car (let ((*prove-isa* nil)) (prove-same '(:rf core::acc) '(:rf core::acc))))))
+
+;; The sampling verifier (verify.lisp) reads the guest's state through the
+;; declarations: a read of the pc (DEFCONTROL's :pc place) in an address is
+;; the sample's pc, the variable PC, as for AArch32's literal loads; before
+;; the fix it stayed (nrm-pc cpu), and the sample stopped on "unbound
+;; variable: CPU"
+(let ((*print-pretty* nil))
+  (format t "verify pc read: ~S~%"
+          (state-reads '(wrap 16 (+ (core::nrm-pc core::cpu) (:reg core::ra))) 'core::nrm)))
+
+;; The cover's static split (tile.lisp, STATIC-SPLIT): under (= b 1) false,
+;; a bit b is 0, but a wider b (k of 3 bits, a shift type of 0 to 4) is any
+;; value but 1, so the test (= k 2) stays; before the fix k became 0 there,
+;; and the split lost the choices of k 2 and more (AArch32's ASR and ROR of
+;; mov-r-a1)
+(let ((*print-pretty* nil) (*static-p* #'static-p) (*field-widths* '((k . 3) (b . 1))))
+  (format t "split wide: ~S~%"
+          (static-split '(if (= k 1) (:reg core::ra) (if (= k 2) (:reg core::rb) (+ k (:reg core::rd))))))
+  (format t "split bit: ~S~%"
+          (static-split '(if (= b 1) (:reg core::ra) (+ b (:reg core::rd)))))
+  ;; a BIT-AT is a bit too (CONST-RANGE 0 to 1), as bc's BO bits
+  (format t "split bit-at: ~S~%"
+          (static-split '(if (= (bit-at k 1) 1) (:reg core::ra) (+ (bit-at k 1) (:reg core::rd))))))

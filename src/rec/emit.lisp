@@ -1,11 +1,15 @@
-;;;; emit.lisp - writing a block's x86-64 code: registers, trampolines, fallbacks.
+;;;; emit.lisp - writing a block's x86-64 or IA-32 code: registers, trampolines, fallbacks.
 ;;;; SPDX-License-Identifier: GPL-3.0-or-later
 ;;;;
 ;;;; Run-time code (the static subset): the emitters gen.lisp makes from the
 ;;;; isel plans call these to place guest registers in host registers, and
 ;;;; the translator (run.lisp) calls them for the trampolines and for the
-;;;; guest instructions that have no plan. Every byte goes through x86-emit
-;;;; or x86-emit-mem (src/isa/x86/enc.lisp), from the forms' encodings.
+;;;; guest instructions that have no plan. Every byte goes through the
+;;;; host's emitter (x86-emit, x86-emit-mem: src/isa/x86/enc.lisp; i386-emit,
+;;;; i386-emit-mem: src/isa/i386/enc.lisp), from the forms' encodings. The
+;;;; code here names x86-64's forms; on IA-32 (the register map's :host) a
+;;;; form of the word's width (r64, r/m64, imm64) is its 32-bit one (REC-FORM),
+;;;; and the trampolines follow cdecl (below).
 ;;;;
 ;;;; What the guest provides (its pair glue, ppcx86.lisp): (rec-gpr-off g), (rec-pc-off),
 ;;;; (rec-npc-off): offsets in its state struct; (rec-step-address insn): its
@@ -24,21 +28,79 @@
 ;;;;           mov [context + gpr], alias  (each one written)
 ;;;;           pc = npc = the next guest address; eax = instructions run
 ;;;;           add rsp, 8; pop ...; ret
+;;;;
+;;;; On IA-32 (cdecl: the arguments on the stack, EBX ESI EDI EBP the
+;;;; callee's to keep) the same, with no membase: entry pushes the
+;;;; callee-saved registers the block uses, pads the stack so that a call
+;;;; with two arguments finds it 16-aligned, and loads context from its
+;;;; first argument; an interpreter call pushes the instruction word and
+;;;; the state and pops them after.
 
 (in-package :rec)
 
+;;; ---- the host's forms and emitter ------------------------------------------------------------
+
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defun i386-sym (name) (or (find-symbol name :isa.i386) (error "no ~A in ISA.I386" name)))
+
+  (defun rec-word-name (name)
+    "x86-64 form NAME as the host has it: on IA-32 its word-width operands
+     (r64, r/m64, imm64) 32 bits"
+    (if (rec-i386-p)
+        (let ((s (symbol-name name)))
+          (dolist (x '(("R/M64" . "R/M32") ("R64" . "R32") ("IMM64" . "IMM32")) s)
+            (loop for at = (search (car x) s)
+                  while at
+                  do (setq s (concatenate 'string (subseq s 0 at) (cdr x) (subseq s (+ at (length (car x))))))))
+          s)
+        (symbol-name name))))
+
+(defmacro rec-form (name)
+  "the index of form NAME (an x86-64 form's name, quoted or not) on the host:
+   on IA-32 its word-width operands 32 bits (REC-WORD-NAME)"
+  (let ((n (if (and (consp name) (eq (car name) 'quote)) (second name) name)))
+    (if (rec-i386-p)
+        (list (i386-sym "I386-FORM-INDEX") (intern (rec-word-name n) :isa.i386))
+        `(x86-form-index ,n))))
+
+(defmacro rec-form-exact (name)
+  "the index of the host's form NAME (a plan's: the host's own name)"
+  (if (rec-i386-p)
+      (list (i386-sym "I386-FORM-INDEX") (intern (symbol-name name) :isa.i386))
+      `(x86-form-index ,name)))
+
+(defmacro rec-host-case (&key x86-64 i386)
+  "the forms of the host's case"
+  `(progn ,@(if (rec-i386-p) i386 x86-64)))
+
+(defmacro rec-no-index ()
+  "an emitter's index for none"
+  (if (rec-i386-p) 8 16))
+
+(defmacro rec-emit-r (form reg rm vvvv imm)
+  (if (rec-i386-p)
+      `(progn ,vvvv (setq *rec-pos* (,(i386-sym "I386-EMIT") *rec-code* *rec-pos* ,form ,reg ,rm ,imm)))
+      `(setq *rec-pos* (x86-emit *rec-code* *rec-pos* ,form ,reg ,rm ,vvvv ,imm))))
+
+(defmacro rec-emit-m (form reg base index scale disp vvvv imm)
+  (if (rec-i386-p)
+      `(progn ,vvvv (setq *rec-pos* (,(i386-sym "I386-EMIT-MEM") *rec-code* *rec-pos* ,form ,reg ,base ,index ,scale
+                                                                 ,disp ,imm)))
+      `(setq *rec-pos* (x86-emit-mem *rec-code* *rec-pos* ,form ,reg ,base ,index ,scale ,disp ,vvvv ,imm))))
+
 (declaim (type (simple-array (unsigned-byte 8) (16384)) *rec-code*)
-         (type u32 *rec-pos* *rec-dirty* *rec-exit*)
+         (type u32 *rec-pos* *rec-exit*)
+         (type u64 *rec-dirty*)
          (type u8 *rec-ntemp*)
-         (type (simple-array u8 (32)) *rec-alias* *rec-uses*))
+         (type (simple-array u8 (64)) *rec-alias* *rec-uses*))
 
 (defparameter *rec-code* (make-array 16384 :element-type '(unsigned-byte 8) :initial-element 0)
   "the block being written")
 (defparameter *rec-pos* 0 "the write position in *rec-code*")
 (defparameter *rec-exit* 0 "where the block's exit sequence starts")
-(defparameter *rec-alias* (make-array 32 :element-type '(unsigned-byte 8) :initial-element 255)
+(defparameter *rec-alias* (make-array 64 :element-type '(unsigned-byte 8) :initial-element 255)
   "guest GPR -> its host alias in this block, or 255")
-(defparameter *rec-uses* (make-array 32 :element-type '(unsigned-byte 8) :initial-element 0)
+(defparameter *rec-uses* (make-array 64 :element-type '(unsigned-byte 8) :initial-element 0)
   "guest GPR -> uses by the block's native instructions (to choose the hot ones)")
 (defparameter *rec-dirty* 0 "a bit per guest GPR whose alias holds a value not yet stored")
 (defparameter *rec-ntemp* 0 "scratch registers taken by the current guest instruction")
@@ -56,50 +118,53 @@
 (defun rec-x86 (form reg rm vvvv imm)
   "form FORM with register operands"
   (declare (type u32 form) (type u8 reg rm vvvv) (type u64 imm))
-  (setq *rec-pos* (x86-emit *rec-code* *rec-pos* form reg rm vvvv imm))
+  (rec-emit-r form reg rm vvvv imm)
   nil)
 
 (defun rec-x86-ctx (form reg disp)
   "form FORM with the memory operand [context + DISP]"
   (declare (type u32 form disp) (type u8 reg))
-  (setq *rec-pos* (x86-emit-mem *rec-code* *rec-pos* form reg (rec-reg :context) 16 1 disp 0 0))
+  (rec-emit-m form reg (rec-reg :context) (rec-no-index) 1 disp 0 0)
   nil)
 
 (defun rec-x86-mem (form reg addr vvvv imm)
   "form FORM with the memory operand [membase + ADDR]: guest memory at the
    32-bit guest address in register ADDR"
   (declare (type u32 form) (type u8 reg addr vvvv) (type u64 imm))
-  (setq *rec-pos* (x86-emit-mem *rec-code* *rec-pos* form reg (rec-reg :membase) addr 1 0 vvvv imm))
+  (rec-host-case
+    :x86-64 ((rec-emit-m form reg (rec-reg :membase) addr 1 0 vvvv imm))
+    ;; IA-32: no membase (regmap.lisp); no plan of an IA-32 pair holds a memory operand yet
+    :i386 ((error "rec-x86-mem: no guest memory operand on IA-32 (~D ~D ~D ~D ~D)" form reg addr vvvv imm)))
   nil)
 
 (defun rec-mov (dst src)
   (declare (type u8 dst src))
   (unless (= dst src)
-    (rec-x86 (x86-form-index 'mov.r/m64.r64) src dst 0 0)))
+    (rec-x86 (rec-form mov.r/m64.r64) src dst 0 0)))
 
 (defun rec-x86-ctx-imm (form disp imm)
   "form FORM with the memory operand [context + DISP] and the immediate IMM"
   (declare (type u32 form disp) (type u64 imm))
-  (setq *rec-pos* (x86-emit-mem *rec-code* *rec-pos* form 0 (rec-reg :context) 16 1 disp 0 imm))
+  (rec-emit-m form 0 (rec-reg :context) (rec-no-index) 1 disp 0 imm)
   nil)
 
 ;; a guest GPR narrower than 64 bits (rec-gpr-bits) is held zero-extended:
 ;; MOV r32, r/m32 clears the high half
 (defun rec-load-gpr (r g)
   (declare (type u8 r g))
-  (rec-x86-ctx (if (= (rec-gpr-bits) 64) (x86-form-index 'mov.r64.r/m64) (x86-form-index 'mov.r32.r/m32))
+  (rec-x86-ctx (if (= (rec-gpr-bits) 64) (rec-form mov.r64.r/m64) (rec-form mov.r32.r/m32))
                r (rec-gpr-off g)))
 
 (defun rec-store-gpr (g r)
   (declare (type u8 r g))
-  (rec-x86-ctx (if (= (rec-gpr-bits) 64) (x86-form-index 'mov.r/m64.r64) (x86-form-index 'mov.r/m32.r32))
+  (rec-x86-ctx (if (= (rec-gpr-bits) 64) (rec-form mov.r/m64.r64) (rec-form mov.r/m32.r32))
                r (rec-gpr-off g)))
 
 (defun rec-state-in (off width)
   "a temporary loaded with the WIDTH-bit (32 or 64) state slot at OFF"
   (declare (type u32 off) (type u8 width))
   (let ((r (rec-temp)))
-    (rec-x86-ctx (if (= width 64) (x86-form-index 'mov.r64.r/m64) (x86-form-index 'mov.r32.r/m32)) r off)
+    (rec-x86-ctx (if (= width 64) (rec-form mov.r64.r/m64) (rec-form mov.r32.r/m32)) r off)
     r))
 
 (declaim (type u8 *rec-npc-set* *rec-writes-npc*) (type u64 *rec-insn-pc*))
@@ -112,22 +177,31 @@
 (defun rec-state-out (off width r)
   "the WIDTH-bit (32 or 64) state slot at OFF = register R"
   (declare (type u32 off) (type u8 width r))
-  (rec-x86-ctx (if (= width 64) (x86-form-index 'mov.r/m64.r64) (x86-form-index 'mov.r/m32.r32)) r off)
+  (rec-x86-ctx (if (= width 64) (rec-form mov.r/m64.r64) (rec-form mov.r/m32.r32)) r off)
   (when (= off (rec-npc-off)) (setq *rec-npc-set* 1))
   nil)
 
 (defun rec-store-u64 (off v)
   "[context + OFF] = V, through rax"
   (declare (type u32 off) (type u64 v))
-  (rec-x86 (x86-form-index 'mov.r64.imm64) 0 0 0 v)
-  (rec-x86-ctx (x86-form-index 'mov.r/m64.r64) 0 off))
+  (rec-x86 (rec-form mov.r64.imm64) 0 0 0 v)
+  (rec-x86-ctx (rec-form mov.r/m64.r64) 0 off))
+
+(defmacro rec-npc-sync (pc)
+  "for a guest with delay slots (the register map's :npc-step, the bytes
+   of an instruction): npc and nnpc follow PC, as the guest's step expects
+   them between two instructions that do not branch; nothing for another"
+  (let ((k (regmap-value :npc-step 0)))
+    (unless (= k 0)
+      `(progn (rec-store-pc (rec-npc-off) (+ ,pc ,k))
+              (rec-store-pc (rec-nnpc-off) (+ ,pc ,(* 2 k)))))))
 
 (defun rec-store-pc (off v)
   "the guest's pc or npc at [context + OFF] = V (rec-pc-bits wide)"
   (declare (type u32 off) (type u64 v))
   (if (= (rec-pc-bits) 64)
       (rec-store-u64 off v)
-      (rec-x86-ctx-imm (x86-form-index 'mov.r/m32.imm32) off (wrap 32 v))))
+      (rec-x86-ctx-imm (rec-form mov.r/m32.imm32) off (wrap 32 v))))
 
 (defun rec-state-field-out (off pos width r bit)
   "the WIDTH-bit field at POS of the 32-bit state slot at OFF = register R
@@ -140,10 +214,10 @@
       (setq v (rec-temp))
       (rec-mov v r))
     (when (and (= bit 0) (< width 32))
-      (rec-x86 (x86-form-index 'and.r/m32.imm32) 0 v 0 (- (ash 1 width) 1)))
-    (when (> pos 0) (rec-x86 (x86-form-index 'shl.r/m32.imm8) 0 v 0 pos))
-    (rec-x86-ctx-imm (x86-form-index 'and.r/m32.imm32) off (wrap 32 (lognot mask)))
-    (rec-x86-ctx (x86-form-index 'or.r/m32.r32) v off)
+      (rec-x86 (rec-form and.r/m32.imm32) 0 v 0 (- (ash 1 width) 1)))
+    (when (> pos 0) (rec-x86 (rec-form shl.r/m32.imm8) 0 v 0 pos))
+    (rec-x86-ctx-imm (rec-form and.r/m32.imm32) off (wrap 32 (lognot mask)))
+    (rec-x86-ctx (rec-form or.r/m32.r32) v off)
     nil))
 
 ;;; ---- guest registers in host registers ----------------------------------------------------------
@@ -214,16 +288,16 @@
         (save-dx (and (rec-taken-p 2) (/= a 2) (/= b 2)))
         (m 0) (r 0))
     (declare (type u8 m r))
-    (when save-ax (rec-x86 (x86-form-index 'push.r64) 0 0 0 0))
-    (when save-dx (rec-x86 (x86-form-index 'push.r64) 0 2 0 0))
+    (when save-ax (rec-x86 (rec-form push.r64) 0 0 0 0))
+    (when save-dx (rec-x86 (rec-form push.r64) 0 2 0 0))
     (cond ((= b 0) (setq m a))
           ((= a 0) (setq m b))
           (t (rec-mov 0 a) (setq m b)))
     (rec-x86 form 0 m 0 0)
     (setq r (if (and (/= want +no-reg+) (/= want 0) (/= want 2)) want (rec-temp-avoiding 0 2)))
     (rec-mov r (if (= hi 1) 2 0))
-    (when save-dx (rec-x86 (x86-form-index 'pop.r64) 0 2 0 0))
-    (when save-ax (rec-x86 (x86-form-index 'pop.r64) 0 0 0 0))
+    (when save-dx (rec-x86 (rec-form pop.r64) 0 2 0 0))
+    (when save-ax (rec-x86 (rec-form pop.r64) 0 0 0 0))
     r))
 
 (defun rec-temp-p (r)
@@ -257,7 +331,7 @@
   "a temporary holding the constant V"
   (declare (type u64 v))
   (let ((r (rec-temp)))
-    (rec-x86 (x86-form-index 'mov.r64.imm64) 0 r 0 v)
+    (rec-x86 (rec-form mov.r64.imm64) 0 r 0 v)
     r))
 
 (defun rec-gpr-want (g)
@@ -306,25 +380,25 @@
 
 (defun rec-choose-hot ()
   "give the most used guest GPRs (two uses at least) the alias registers"
-  (dotimes (g 32) (setf (aref *rec-alias* g) +no-reg+))
+  (dotimes (g (rec-ngprs)) (setf (aref *rec-alias* g) +no-reg+))
   (dotimes (k +rec-nalias+)
-    (let ((best 32) (most 1))
-      (dotimes (g 32)
+    (let ((best (rec-ngprs)) (most 1))
+      (dotimes (g (rec-ngprs))
         (when (and (> (aref *rec-uses* g) most) (= (aref *rec-alias* g) +no-reg+))
           (setq best g most (aref *rec-uses* g))))
-      (when (< best 32)
+      (when (< best (rec-ngprs))
         (setf (aref *rec-alias* best) (aref *rec-alias-regs* k)))))
   nil)
 
 (defun rec-load-hot ()
-  (dotimes (g 32)
+  (dotimes (g (rec-ngprs))
     (when (/= (aref *rec-alias* g) +no-reg+)
       (rec-load-gpr (aref *rec-alias* g) g)))
   nil)
 
 (defun rec-flush-dirty ()
   "store the aliases whose guest register was written"
-  (dotimes (g 32)
+  (dotimes (g (rec-ngprs))
     (when (logbitp g *rec-dirty*)
       (rec-store-gpr g (aref *rec-alias* g))))
   (setq *rec-dirty* 0)
@@ -337,7 +411,7 @@
    register within the most any of its instructions takes"
   (declare (type u8 r))
   (let ((used nil))
-    (dotimes (g 32) (when (= (aref *rec-alias* g) r) (setq used t)))
+    (dotimes (g (rec-ngprs)) (when (= (aref *rec-alias* g) r) (setq used t)))
     (dotimes (i *rec-temps-max*) (when (= (aref *rec-scratch* i) r) (setq used t)))
     used))
 
@@ -350,11 +424,22 @@
       (setq *rec-npush* (+ *rec-npush* 1))))
   nil)
 
+(defmacro rec-stack-pad ()
+  "the bytes below the pushes that keep the stack aligned for a call: on
+   x86-64 8 when the pushes are even (the call pushed 8); on IA-32 what
+   makes esp 8 mod 16 (entry: 12 mod 16), so that a call that pushes two
+   arguments finds it 16-aligned"
+  (if (rec-i386-p)
+      '(logand (- 4 (* 4 *rec-npush*)) 15)
+      '(if (evenp *rec-npush*) 8 0)))
+
 (defun rec-emit-epilogue ()
-  (when (evenp *rec-npush*) (rec-x86 (x86-form-index 'add.r/m64.imm8) 0 4 0 8))
+  (let ((pad (rec-stack-pad)))
+    (declare (type u8 pad))
+    (when (> pad 0) (rec-x86 (rec-form add.r/m64.imm8) 0 4 0 pad)))
   (dotimes (i *rec-npush*)
-    (rec-x86 (x86-form-index 'pop.r64) 0 (aref *rec-push* (- *rec-npush* 1 i)) 0 0))
-  (rec-x86 (x86-form-index 'ret) 0 0 0 0))
+    (rec-x86 (rec-form pop.r64) 0 (aref *rec-push* (- *rec-npush* 1 i)) 0 0))
+  (rec-x86 (rec-form ret) 0 0 0 0))
 
 (defun rec-emit-prologue ()
   "-> the entry offset. The exit sequence comes first, so that early exits
@@ -362,20 +447,23 @@
   (setq *rec-pos* 0 *rec-dirty* 0 *rec-exit* 0 *rec-npc-set* 0)
   (rec-choose-saved)
   (rec-emit-epilogue)
-  (let ((entry *rec-pos*))
+  (let ((entry *rec-pos*) (pad (rec-stack-pad)))
+    (declare (type u8 pad))
     (dotimes (i *rec-npush*)
-      (rec-x86 (x86-form-index 'push.r64) 0 (aref *rec-push* i) 0 0))
-    ;; rsp 16-aligned: the call pushed 8 bytes
-    (when (evenp *rec-npush*) (rec-x86 (x86-form-index 'sub.r/m64.imm8) 0 4 0 8))
-    (rec-mov (rec-reg :context) 7)                                 ; rdi: the state
-    (rec-mov (rec-reg :membase) 6)                                 ; rsi: guest memory
+      (rec-x86 (rec-form push.r64) 0 (aref *rec-push* i) 0 0))
+    (when (> pad 0) (rec-x86 (rec-form sub.r/m64.imm8) 0 4 0 pad))
+    (rec-host-case
+      :x86-64 ((rec-mov (rec-reg :context) 7)                    ; rdi: the state
+               (rec-mov (rec-reg :membase) 6))                   ; rsi: guest memory
+      ;; cdecl: the state is the first argument, above the return address
+      :i386 ((rec-emit-m (rec-form mov.r32.r/m32) (rec-reg :context) 4 8 1 (+ pad (* 4 *rec-npush*) 4) 0 0)))
     (rec-load-hot)
     entry))
 
 (defun rec-emit-jmp (target)
   "jmp rel32 to TARGET in the block"
   (declare (type u32 target))
-  (rec-x86 (x86-form-index 'jmp.rel32) 0 0 0 (wrap 32 (- target (+ *rec-pos* 5)))))
+  (rec-x86 (rec-form jmp.rel32) 0 0 0 (wrap 32 (- target (+ *rec-pos* 5)))))
 
 (defun rec-emit-end (pc n)
   "the block's normal end: store what was written, pc = npc = PC, N run;
@@ -384,13 +472,14 @@
   (rec-flush-dirty)
   (if (= *rec-npc-set* 1)
       (if (= (rec-pc-bits) 64)
-          (progn (rec-x86-ctx (x86-form-index 'mov.r64.r/m64) 0 (rec-npc-off))
-                 (rec-x86-ctx (x86-form-index 'mov.r/m64.r64) 0 (rec-pc-off)))
-          (progn (rec-x86-ctx (x86-form-index 'mov.r32.r/m32) 0 (rec-npc-off))
-                 (rec-x86-ctx (x86-form-index 'mov.r/m32.r32) 0 (rec-pc-off))))
+          (progn (rec-x86-ctx (rec-form mov.r64.r/m64) 0 (rec-npc-off))
+                 (rec-x86-ctx (rec-form mov.r/m64.r64) 0 (rec-pc-off)))
+          (progn (rec-x86-ctx (rec-form mov.r32.r/m32) 0 (rec-npc-off))
+                 (rec-x86-ctx (rec-form mov.r/m32.r32) 0 (rec-pc-off))))
       (progn (rec-store-pc (rec-pc-off) pc)
-             (rec-store-pc (rec-npc-off) pc)))
-  (rec-x86 (x86-form-index 'mov.r32.imm32) 0 0 0 n)
+             (rec-store-pc (rec-npc-off) pc)
+             (rec-npc-sync pc)))
+  (rec-x86 (rec-form mov.r32.imm32) 0 0 0 n)
   (rec-emit-epilogue))
 
 (defun rec-emit-fallback (pc i insn)
@@ -401,19 +490,28 @@
   (declare (type u64 pc) (type u32 i insn))
   (rec-flush-dirty)
   (rec-store-pc (rec-pc-off) pc)
-  ;; SysV: membase and context are caller-saved; two pushes keep rsp aligned
-  (rec-x86 (x86-form-index 'push.r64) 0 (rec-reg :membase) 0 0)
-  (rec-x86 (x86-form-index 'push.r64) 0 (rec-reg :context) 0 0)
-  (rec-mov 7 (rec-reg :context))                                  ; rdi: the state
-  (rec-x86 (x86-form-index 'mov.r32.imm32) 0 6 0 insn)             ; esi: the instruction word
-  (rec-x86 (x86-form-index 'mov.r64.imm64) 0 0 0 (rec-step-address insn))
-  (rec-x86 (x86-form-index 'call.r/m64) 0 0 0 0)
-  (rec-x86 (x86-form-index 'pop.r64) 0 (rec-reg :context) 0 0)
-  (rec-x86 (x86-form-index 'pop.r64) 0 (rec-reg :membase) 0 0)
-  (rec-x86 (x86-form-index 'test.r/m8.r8) 0 0 0 0)                ; the result is a C bool in al
-  (rec-x86 (x86-form-index 'je.rel8) 0 0 0 0)
+  (rec-npc-sync pc)
+  (rec-host-case
+    ;; SysV: membase and context are caller-saved; two pushes keep rsp aligned
+    :x86-64 ((rec-x86 (rec-form push.r64) 0 (rec-reg :membase) 0 0)
+             (rec-x86 (rec-form push.r64) 0 (rec-reg :context) 0 0)
+             (rec-mov 7 (rec-reg :context))                                  ; rdi: the state
+             (rec-x86 (rec-form mov.r32.imm32) 0 6 0 insn)                   ; esi: the instruction word
+             (rec-x86 (rec-form mov.r64.imm64) 0 0 0 (rec-step-address insn))
+             (rec-x86 (rec-form call.r/m64) 0 0 0 0)
+             (rec-x86 (rec-form pop.r64) 0 (rec-reg :context) 0 0)
+             (rec-x86 (rec-form pop.r64) 0 (rec-reg :membase) 0 0))
+    ;; cdecl: the arguments pushed right to left, popped by the caller;
+    ;; context (callee-saved) survives the call
+    :i386 ((rec-x86 (rec-form push.imm32) 0 0 0 insn)
+           (rec-x86 (rec-form push.r32) 0 (rec-reg :context) 0 0)
+           (rec-x86 (rec-form mov.r32.imm32) 0 0 0 (rec-step-address insn))
+           (rec-x86 (rec-form call.r/m32) 0 0 0 0)
+           (rec-x86 (rec-form add.r/m32.imm8) 0 4 0 8)))
+  (rec-x86 (rec-form test.r/m8.r8) 0 0 0 0)                ; the result is a C bool in al
+  (rec-x86 (rec-form je.rel8) 0 0 0 0)
   (let ((patch (- *rec-pos* 1)))
-    (rec-x86 (x86-form-index 'mov.r32.imm32) 0 0 0 (+ i 1))
+    (rec-x86 (rec-form mov.r32.imm32) 0 0 0 (+ i 1))
     (rec-emit-jmp *rec-exit*)
     (setf (aref *rec-code* patch) (- *rec-pos* (+ patch 1))))
   ;; the instruction may have written any guest register

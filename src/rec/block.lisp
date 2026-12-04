@@ -7,11 +7,14 @@
 ;;;; second pass of one instruction (its emitters, gen.lisp, or an
 ;;;; interpreter call: rec-emit-one -> true when native),
 ;;;; (rec-ends-block-p insn), (rec-hook-p insn) (an instruction its run loop
-;;;; dispatches itself, which only starts a block), (rec-block-begin key)
+;;;; dispatches itself, which only starts a block), (rec-outside-p insn) (an
+;;;; instruction no block holds: its run loop always steps it; a MIPS
+;;;; branch, whose delay slot follows), (rec-block-begin key)
 ;;;; (the mode a block is translated in: a block is keyed by its address and
 ;;;; that key, which holds the address), (rec-insn-done insn fallback) (after
 ;;;; each instruction of a pass: its static state follows),
-;;;; (rec-block-end-sync) (the state made exact before the block's end),
+;;;; (rec-block-end-sync at) (the state made exact before the block's end,
+;;;; AT the address after it),
 ;;;; and the hooks emit.lisp lists.
 ;;;;
 ;;;; A block is the straight run of guest instructions from its address up
@@ -69,6 +72,16 @@
   (host-code-reset)
   nil)
 
+(defun rec-drop (key)
+  "forget the block of KEY, if there is one: its slot becomes a tombstone
+   (tag 1, the key 0's, which no guest block has), which a probe passes
+   over, so the blocks after it in their probe sequence stay found"
+  (declare (type u64 key))
+  (let ((slot (rec-slot key)))
+    (when (= (aref *rec-tag* slot) (wrap 64 (+ key 1)))
+      (setf (aref *rec-tag* slot) 1)))
+  nil)
+
 (defun rec-slot (key)
   "the slot of the block of KEY (its guest address, and its mode:
    rec-block-begin), or the empty slot it would take: probing from a
@@ -91,14 +104,14 @@
   (let ((n 0) (end nil) (at pc))
     (declare (type u32 n) (type u64 at))
     ;; pass 1: the block's extent and its register uses
-    (dotimes (g 32) (setf (aref *rec-uses* g) 0))
+    (dotimes (g (rec-ngprs)) (setf (aref *rec-uses* g) 0))
     (setq *rec-temps-max* 0)
     (rec-block-begin key)
     (loop
       (when (or end (>= n +rec-max-insns+)) (return))
       (let ((insn (rec-fetch at)))
-        (if (and (> n 0) (rec-hook-p insn))
-            (setq end t)                ; a hook starts its own block
+        (if (or (and (> n 0) (rec-hook-p insn)) (rec-outside-p insn))
+            (setq end t)                ; a hook starts its own block; no block holds an outside one
             (progn
               (setq *rec-insn-pc* at)
               (rec-count-one insn)
@@ -121,7 +134,7 @@
               (progn (setq *rec-fallback* (+ *rec-fallback* 1))
                      (rec-insn-done insn 1)))
           (setq at (wrap 64 (+ at (rec-insn-bytes insn))))))
-      (rec-block-end-sync)
+      (rec-block-end-sync at)
       (rec-emit-end at n)
       (let ((code (if (>= *rec-held* +rec-held-max+) +code-full+ (host-code-commit *rec-code* *rec-pos*))))
         (when (= code +code-full+)

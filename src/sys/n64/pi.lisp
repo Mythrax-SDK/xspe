@@ -153,7 +153,7 @@
           (unless (and (= first 1) (< fetched (- 127 gap)))
             (setq stored (logand (+ stored 1) -2)))       ; whole pairs
           (dotimes (i stored)
-            (when (< dram *rdram-size*) (mem-write 8 dram (cart-byte (+ cart i))))
+            (when (< dram *rdram-size*) (mem-write 8 dram (cart-byte (+ cart i))) (code-write dram))
             (setq dram (+ dram 1)))
           (setq cart (wrap 32 (+ cart pairs)) remaining (- remaining pairs)
                 dram (logand (+ dram 7) #xFFFFFFF8)

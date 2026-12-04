@@ -147,7 +147,16 @@ C runs in the default rounding mode and is compiled without contraction:
 `#pragma STDC FP_CONTRACT OFF` in `ctilrt.h` (clang), `-ffp-contract=off` on
 every compile of generated C (the build's `add_compile_options`, and each
 test script's own command line), and `FLT_EVAL_METHOD` 0 checked at compile
-time (no x87 excess precision).
+time. The x87 (a 32-bit x86 compiler without SSE2 math, `CTIL_X87`) keeps
+results at another precision and range until a store. There, `ctilrt.h`
+sets the precision control to 53 bits, stores each result at its type
+(`rf32`, `rf64`; a single's second rounding is innocuous [FIGUEROA95]), and
+makes a double product, quotient or fused multiply-add again in integers
+where its result is tiny (two roundings at 53 bits and then at the
+subnormal's width can differ) or, for `ffma`, always (the libm's `fma` is
+not exact there). The CL float arithmetic of a description lowers through
+the same functions (`rf32`, `rf64`, `dmul`, `ddiv`). Tests: `lower_x87`
+and the `_i486` programs (tests/CMakeLists.txt).
 
 `fadd` `fsub` `fmul` `ffma` `fdiv` `fsqrt` on `:f32` and `:f64` in the
 other modes (a constant `:rtz`, `:rup` or `:rdn`, or a mode read from the

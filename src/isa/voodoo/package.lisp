@@ -22,4 +22,7 @@
    #:vd-cost #:vd-op-plan #:vd-op-commands #:*vd-cost-classes*
    ;; the platform
    #:host-pci-find #:host-pci-read32 #:host-pci-write32 #:host-phys-map #:host-phys-unmap
-   #:host-vd-write32 #:host-vd-read32 #:vd-card-open))
+   #:host-vd-write32 #:host-vd-read32 #:vd-card-open
+   ;; the card as a display (display.lisp)
+   #:vd-display-open #:vd-display-begin #:vd-display-put2 #:vd-display-swap #:vd-display-close
+   #:vd-rgb565 #:vd-out #:vd-in #:vd-fifo-wait #:vd-idle #:*vd-card* #:*vd-ref*))

@@ -8,6 +8,7 @@ xspe_eval_test(voodoo_regs ${XSPE_CORE} ${XSPE_VOODOO} ${voodoo_t}/regs.lisp)
 xspe_eval_test(voodoo_raster ${XSPE_CORE} ${XSPE_VOODOO} ${voodoo_t}/raster.lisp)
 xspe_eval_test(voodoo_splan ${XSPE_CORE} ${XSPE_VOODOO} ${voodoo_t}/splan.lisp)
 xspe_eval_test(voodoo_plan ${XSPE_CORE} ${XSPE_VOODOO} ${voodoo_t}/plan.lisp)
+xspe_eval_test(voodoo_display ${XSPE_CORE} ${XSPE_VOODOO} ${voodoo_t}/display.lisp)
 # the combine matcher (src/isel/vd.lisp): search, samples, then SAT (about 7 minutes)
 xspe_eval_test(voodoo_combine ${XSPE_CORE} ${XSPE_VOODOO} ${PROJECT_SOURCE_DIR}/src/isel/package.lisp
     ${PROJECT_SOURCE_DIR}/src/isel/prove.lisp ${PROJECT_SOURCE_DIR}/src/isel/vd.lisp ${voodoo_t}/combine.lisp)

@@ -77,9 +77,12 @@
                                (ash hds 17) (ash vds 19) (ash npb 20) (ash lbs 21) (ash irs 22)
                                (ash hr2 16) (ash rev 14))))
 
+;; "0 Allow Y coordinates in 512-1023 range": whether a texture page's bit
+;; 11 can be set after this. GPUSTAT.15 as it is stays ([PS1TESTS]
+;; gpu/gp0-e1 testUnsetAllowTextureDisablePreservesBit)
 (defgp1 texture-disable "..001001 ....................... allow:1"
-  (:doc "GP1(09h) New Texture Disable: allows GP0(E1h).11 (not modelled further)")
-  nil)
+  (:doc "GP1(09h) Set VRAM size (v2), \"New Texture Disable\": allows a texture page's bit 11 (GPUSTAT.15)")
+  (setf (gpu-y2-allow cpu) allow))
 
 (defgp1 info "..01.... ........................"
   (:doc "GP1(10h-1Fh) Read GPU internal register into GPUREAD (v2 GPU: 7 the version, 2)")

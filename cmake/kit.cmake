@@ -21,6 +21,13 @@ set(XSPE_HOST_LINK_FLAGS)
 if(XSPE_HOST STREQUAL "i386")
     include(${PROJECT_SOURCE_DIR}/cmake/i386host.cmake)
 endif()
+# MS-DOS (XSPE_PLATFORM=dos): the dos resolute, a freestanding ELF for the loader XSPE.COM
+if(XSPE_PLATFORM STREQUAL "dos")
+    include(${PROJECT_SOURCE_DIR}/cmake/dosplat.cmake)
+    set(xspe_resolutes dos,vulkan)
+else()
+    set(xspe_resolutes unix,vulkan)
+endif()
 
 if(XSPE_HOST_MISSING)
     # src/files.cmake warned what the host lacks
@@ -87,10 +94,14 @@ elseif(NOT XSPE_WITH_VULKAN OR (XSPE_VULKAN_INCLUDE AND XSPE_VULKAN_LIB))
         list(INSERT kit_lisp ${at} ${a32_plans})
     endif()
     add_custom_command(OUTPUT ${kit_c}
-        COMMAND $<TARGET_FILE:ctil> --emit ${kit_c} -R unix,vulkan --prefix ${XSPE_PREFIX} ${kit_lisp} ${XSPE_MAIN}
+        COMMAND $<TARGET_FILE:ctil> --emit ${kit_c} -R ${xspe_resolutes} --prefix ${XSPE_PREFIX} ${kit_lisp} ${XSPE_MAIN}
         DEPENDS ctil vk_limits ${kit_lisp} ${XSPE_MAIN} ${PROJECT_SOURCE_DIR}/tools/ctil/lisp/prelude.lisp
         COMMENT "ctil: the ${XSPE_MACHINE} machine to C"
         VERBATIM)
+    if(XSPE_PLATFORM STREQUAL "dos")
+        dos_kit_target(${kit_c})
+        return()
+    endif()
     if(XSPE_WITH_VULKAN)
         set(xspe_gpu_rt ${xspe_rt}/vulkan/vulkan.c ${xspe_rt}/vulkan/present.c)
     else()

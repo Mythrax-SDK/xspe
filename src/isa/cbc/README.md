@@ -1,6 +1,6 @@
 # src/isa/cbc: the C bitcode
 
-Package `ISA.CBC`. This is the instruction set that `tools/cc` lowers C to. It
+Package `ISA.CBC`. This is the instruction set that `tools/xcc` lowers C to. It
 is ours: this file and the comments of the Lisp files are its specification.
 It is an ISA as the others are, so ctil makes from it an interpreter now and,
 with a pair, a recompiler onto a CPU: a program in C becomes machine code
@@ -10,14 +10,14 @@ without a toolchain for that CPU.
 
 * 256 registers of 64 bits, `r0` to `r255`, a `pc`, and a pending exception.
 * No C type is left. A value is an integer of 8, 16, 32 or 64 bits. A pointer
-  is the target's integer. `tools/cc` lowers a struct to offsets and a
+  is the target's integer. `tools/xcc` lowers a struct to offsets and a
   bit-field to shifts and masks.
 * A register that holds a W-bit value holds it zero-extended. Each
   instruction of width W reads the low W bits of its sources and writes a
   result below 2^W.
 * Memory is little-endian.
 * `r254` takes the return address of a call. All other uses of registers are
-  the convention of `tools/cc`: `r255` the stack pointer, `r253` the frame
+  the convention of `tools/xcc`: `r255` the stack pointer, `r253` the frame
   pointer, arguments from `r0`, the result in `r0`.
 
 ## The encoding
@@ -82,6 +82,7 @@ meaning, so that the interpreter and each recompiler agree:
 * Floating point.
 * Inline assembly: an instruction that carries a host's instructions with
   their operands.
-* A host role, a pair, and `tools/cc`'s lowering to this encoding.
-* Constants are two instructions (`li`, `lih`), not a second word: a word
+* A host role, a pair, and `tools/xcc`'s lowering to this encoding.
+* Constants are two instructions (`li`, `lih`), not a second word (the
+  maintainer chose this): a word
   that is data would make the instructions of two lengths.

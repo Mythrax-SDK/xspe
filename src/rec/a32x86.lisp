@@ -276,7 +276,8 @@
       (setq *rec-it-cpsr* it)))
   nil)
 
-(defun rec-block-end-sync () (rec-it-sync))
+(defun rec-block-end-sync (at) (declare (type u64 at) (ignore at)) (rec-it-sync))
+(defun rec-outside-p (insn) (declare (type u32 insn) (ignore insn)) nil)
 
 (defun rec-insn-done (insn fallback)
   "after INSN (FALLBACK 1: the interpreter ran it): ITSTATE follows, as the

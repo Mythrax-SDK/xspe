@@ -46,7 +46,7 @@
   (mips-bus-write32 #x1F8010E4 8)
   (mips-bus-write32 #x1F8010E8 #x11000002)
   (say-hex "OTC at 1000h, FFCh, FE4h" (list (ram-read32 #x1000) (ram-read32 #xFFC) (ram-read32 #xFE4)))
-  (say-hex "CHCR busy until done" (bit-at (mips-bus-read32 #x1F8010E8) 24))
+  (say-hex "CHCR.24 after the start: a burst is complete" (bit-at (mips-bus-read32 #x1F8010E8) 24))
   (advance 100)
   (say-hex "CHCR after; DICR flag 30 and 31; IRQ3" (list (bit-at (mips-bus-read32 #x1F8010E8) 24)
                                                          (bit-field (mips-bus-read32 #x1F8010F4) 30 2) (bit-at *i-stat* 3)))

@@ -2819,13 +2819,26 @@ static cv to_flt(cv v, int k)
 {
 	if (v.t->k == k)
 		return v;
+	/* a 64-bit unsigned integer through ctilrt.h's one rounding (the x87 converts it signed, plus 2^64) */
+	if (is_int(v) && !v.t->sgn && v.t->bits == 64)
+		return CV(fmt(k == LT_F64 ? PFX "bits_f64(" PFX "f64_from_u64(%s))" : PFX "bits_f32(" PFX "f32_from_u64(%s))",
+			      v.e),
+			  lt_k(k));
 	return CV(fmt("((%s)(%s))", k == LT_F64 ? "double" : "float", v.e), lt_k(k));
+}
+
+/* (x op y) of floats of kind K, rounded to K once (ctilrt.h's rf32, rf64, dmul and ddiv: the identity but
+   on the x87, where a result is held at another precision until it is stored) */
+static char *flt_op(int k, char op, const char *x, const char *y)
+{
+	if (k == LT_F64 && (op == '*' || op == '/'))
+		return fmt(PFX "%s(%s, %s)", op == '*' ? "dmul" : "ddiv", x, y);
+	return fmt(PFX "rf%d((%s) %c (%s))", k == LT_F64 ? 64 : 32, x, op, y);
 }
 
 static cv flt_arith(cv *v, int n, char op, L form)
 {
 	int k = LT_F32, i;
-	sbuf b = {0, 0, 0};
 	for (i = 0; i < n; i++) {
 		if (v[i].t->k == LT_F64)
 			k = LT_F64;
@@ -2835,15 +2848,15 @@ static cv flt_arith(cv *v, int n, char op, L form)
 	if (n == 1 && op == '-')
 		return CV(fmt("(-%s)", to_flt(v[0], k).e), lt_k(k));
 	if (n == 1 && op == '/')
-		return CV(fmt("(%s / %s)", k == LT_F64 ? "1.0" : "1.0f", to_flt(v[0], k).e), lt_k(k));
-	sb_add(&b, "(");
-	for (i = 0; i < n; i++) {
-		if (i)
-			sb_printf(&b, " %c ", op);
-		sb_add(&b, fmt("(%s)", to_flt(v[i], k).e));
+		return CV(flt_op(k, '/', k == LT_F64 ? "1.0" : "1.0f", to_flt(v[0], k).e), lt_k(k));
+	if (n == 1)
+		return CV(fmt("(%s)", to_flt(v[0], k).e), lt_k(k));
+	{
+		char *e = flt_op(k, op, to_flt(v[0], k).e, to_flt(v[1], k).e);
+		for (i = 2; i < n; i++)
+			e = flt_op(k, op, e, to_flt(v[i], k).e);
+		return CV(e, lt_k(k));
 	}
-	sb_add(&b, ")");
-	return CV(sb_take(&b), lt_k(k));
 }
 
 /* ---- the IEEE primitives (src/core/float.lisp, docs/float.md) --------------------------
@@ -3986,8 +3999,8 @@ static cv lw_prim(fctx *c, L form, int want, int *handled)
 	if (!strcmp(n, "SQRT")) {
 		cv x = lw(c, car(a), 1);
 		if (x.t->k == LT_F64)
-			return CV(fmt("sqrt(%s)", x.e), x.t);
-		return CV(fmt("sqrtf(%s)", to_flt(x, LT_F32).e), lt_k(LT_F32));
+			return CV(fmt(PFX "rf64(sqrt(%s))", x.e), x.t);
+		return CV(fmt(PFX "rf32(sqrtf(%s))", to_flt(x, LT_F32).e), lt_k(LT_F32));
 	}
 	if (!strcmp(n, "%FLOAT-BITS")) {
 		cv x = lw(c, car(a), 1);

@@ -53,7 +53,7 @@
   ;; written, effects to symexec.
 
   (defparameter *canon-expand*
-    '("MODEL-CASE" "FEATURE-CASE" "MODEL-VALUE" "MODEL-HAS"
+    '("MODEL-CASE" "FEATURE-CASE" "MODEL-VALUE" "MODEL-HAS" "BUILD-CASE" "BUILD-HAS" "BUILD-VALUE"
       "MEM" "SET-MEM" "EA" "MEM-ORDER" "INSN-PC" "PC-REL" "LINK-ADDRESS" "SET-REG-EXT"
       "SET-REG-FIELD" "BRANCH-TO" "SET-REG-LOAD"
       ;; arithmetic helpers no host tile names yet: their definitions

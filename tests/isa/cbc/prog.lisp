@@ -1,7 +1,7 @@
 ;; The C bitcode as a guest: a program assembled at compile time, run by the
 ;; interpreter (cbc-run). The same file is evaluated (cbc_prog: ctil --eval,
 ;; with run.lisp calling main) and lowered to C (lower_cbc): both must print
-;; the same. It is what tools/cc would make of
+;; the same. It is what tools/xcc would make of
 ;;
 ;;   static uint32_t sum(const uint8_t *p, unsigned long n)
 ;;   { uint32_t s = 0; unsigned long i; for (i = 0; i < n; i++) s += p[i]; return s; }

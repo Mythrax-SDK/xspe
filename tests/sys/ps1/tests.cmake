@@ -26,6 +26,9 @@ if(XSPE_MACHINE STREQUAL "ps1")
         set_tests_properties(ps1_mdecdiff lower_ps1_mdecdiff PROPERTIES FIXTURES_REQUIRED ps1_mdeccases)
     endif()
 
+    # a DMA burst and the CPU: the instruction after the start sees it complete
+    xspe_eval_test(ps1_dmawait ${ps1_lisp} ${ps1_t}/dmawait.lisp)
+
     include(${PROJECT_SOURCE_DIR}/tests/input.cmake)
     xspe_test_input(XSPE_TEST_PS1_CUE FILEPATH "a PS1 disc's CUE sheet for the game runs gamerun_ps1_disc, gamerun_ps1_game and gamerun_ps1_game_raster (their hashes: Vib-Ribbon (Europe)'s frames)" gamerun_ps1_disc gamerun_ps1_game gamerun_ps1_game_raster)
     if(TARGET ${XSPE_PREFIX} AND XSPE_TEST_PS1_CUE_GIVEN)
