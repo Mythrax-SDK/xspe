@@ -3,12 +3,24 @@ sub.s 2 - 3                              BF800000
 mul.s 2 * 3                              40C00000
 div.s 1 / 4                              3E800000
 add.s 1 + 2^-24 truncates                3F800000
-add.s 1 - 2^-25 truncates down           3F7FFFFF
-sub.s 1 - 2^-60 truncates down           3F7FFFFF
+add.s 1 - 2^-24: the guard bit           3F7FFFFF
+add.s 1 - 2^-25: below the guard bit     3F800000
+sub.s 1 - 2^-60: below the guard bit     3F800000
+sub.s 2 - (1 + 2^-23): exact             3F7FFFFE
+sub.s 4 - (1 + 2^-23): 2^-23 dropped     40400000
+add.s 4 + (1 + 2^-23): the sum truncated 40A00000
+add.s -MAX + 1 = -MAX                    FFFFFFFF
+add.s 1 + -MAX = -MAX                    FFFFFFFF
+sub.s MAX - 1 = MAX                      7FFFFFFF
+sub.s 1 - MAX = -MAX                     FFFFFFFF
+sub.s #x7F800001 - 1                     7F800001
+sub.s 1 - #x7F800001                     FF800001
+sub.s #x3FFFFFFF - 1 (exact)             3F7FFFFE
+add.s #x3FFFFFFF + 1                     403FFFFF
 div.s 1 / 3 (IEEE #x3EAAAAAB)            3EAAAAAA
 add.s x + -x is +0                       00000000
 mul.s #x7F800000 * 0.5                   7F000000
-add.s MAX - 1, truncated exactly         7FFFFFFE
+add.s MAX + -1 = MAX                     7FFFFFFF
 add.s MAX + MAX = MAX                    7FFFFFFF
   flags O SO                             00008010
 mul.s -MAX * 2 = -MAX                    FFFFFFFF
@@ -57,6 +69,10 @@ madda.s 6 + 6                            41400000
 msuba.s 12 - 4                           41000000
 adda.s 2 + 3                             40A00000
 suba.s 2 - 3                             BF800000
+adda.s -MAX + 1 = -MAX                   FFFFFFFF
+suba.s MAX - 1 = MAX                     7FFFFFFF
+msub.s #x7F800001 - 1 * 1                7F800001
+msuba.s #x7F800001 - 1 * 1               7F800001
 c.lt.s -1 < 1                            00000001
 c.lt.s 1 < -1                            00000000
 c.eq.s +0 = -0                           00000001

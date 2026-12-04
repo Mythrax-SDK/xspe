@@ -2,8 +2,9 @@
 ;; ch. 8): truncation where IEEE rounds to nearest, exponent 255 as an
 ;; ordinary number, overflow to +-MAX (#x7FFFFFFF), denormals as zero,
 ;; underflow to a signed zero, division by zero, the flags of FCR31.
-;; Sums are the exact sum truncated, which the hardware's adder (fewer guard
-;; bits) can miss by one unit in the last place (src/isa/mips/eefloat.lisp).
+;; Sums are the adder's: the smaller operand aligned with one guard bit,
+;; then the sum truncated (src/isa/mips/fpu.lisp, FPU-ALIGN). The lines
+;; marked [PS2AUTOTESTS] are a console's (ee_fpu/arithmetic, ee_fpu/muldiv).
 (in-package :isa.mips)
 
 (defvar *fpu-fails* 0)
@@ -29,13 +30,27 @@
     (want "div.s 1 / 4" (op 'div.s #x3F800000 #x40800000) #x3E800000)
     ;; truncation (IEEE round-to-nearest would give the other value)
     (want "add.s 1 + 2^-24 truncates" (op 'add.s #x3F800000 #x33800000) #x3F800000)
-    (want "add.s 1 - 2^-25 truncates down" (op 'add.s #x3F800000 #xB3000000) #x3F7FFFFF)
-    (want "sub.s 1 - 2^-60 truncates down" (op 'sub.s #x3F800000 #x21800000) #x3F7FFFFF)
+    ;; the adder's guard bit: the rule by hand ([PCSX2]'s single guard bit)
+    (want "add.s 1 - 2^-24: the guard bit" (op 'add.s #x3F800000 #xB3800000) #x3F7FFFFF)
+    (want "add.s 1 - 2^-25: below the guard bit" (op 'add.s #x3F800000 #xB3000000) #x3F800000)
+    (want "sub.s 1 - 2^-60: below the guard bit" (op 'sub.s #x3F800000 #x21800000) #x3F800000)
+    (want "sub.s 2 - (1 + 2^-23): exact" (op 'sub.s #x40000000 #x3F800001) #x3F7FFFFE)
+    (want "sub.s 4 - (1 + 2^-23): 2^-23 dropped" (op 'sub.s #x40800000 #x3F800001) #x40400000)
+    (want "add.s 4 + (1 + 2^-23): the sum truncated" (op 'add.s #x40800000 #x3F800001) #x40A00000)
+    ;; [PS2AUTOTESTS]: an operand 2^128 times smaller changes nothing
+    (want "add.s -MAX + 1 = -MAX" (op 'add.s #xFFFFFFFF #x3F800000) #xFFFFFFFF)
+    (want "add.s 1 + -MAX = -MAX" (op 'add.s #x3F800000 #xFFFFFFFF) #xFFFFFFFF)
+    (want "sub.s MAX - 1 = MAX" (op 'sub.s #x7FFFFFFF #x3F800000) #x7FFFFFFF)
+    (want "sub.s 1 - MAX = -MAX" (op 'sub.s #x3F800000 #x7FFFFFFF) #xFFFFFFFF)
+    (want "sub.s #x7F800001 - 1" (op 'sub.s #x7F800001 #x3F800000) #x7F800001)
+    (want "sub.s 1 - #x7F800001" (op 'sub.s #x3F800000 #x7F800001) #xFF800001)
+    (want "sub.s #x3FFFFFFF - 1 (exact)" (op 'sub.s #x3FFFFFFF #x3F800000) #x3F7FFFFE)
+    (want "add.s #x3FFFFFFF + 1" (op 'add.s #x3FFFFFFF #x3F800000) #x403FFFFF)
     (want "div.s 1 / 3 (IEEE #x3EAAAAAB)" (op 'div.s #x3F800000 #x40400000) #x3EAAAAAA)
     (want "add.s x + -x is +0" (op 'add.s #x40400000 #xC0400000) 0)
     ;; exponent 255 is a number
     (want "mul.s #x7F800000 * 0.5" (op 'mul.s #x7F800000 #x3F000000) #x7F000000)
-    (want "add.s MAX - 1, truncated exactly" (op 'add.s #x7FFFFFFF #xBF800000) #x7FFFFFFE)
+    (want "add.s MAX + -1 = MAX" (op 'add.s #x7FFFFFFF #xBF800000) #x7FFFFFFF)
     ;; overflow: +-MAX, O and SO
     (setf (mips-fcr31 cpu) 0)
     (want "add.s MAX + MAX = MAX" (op 'add.s #x7FFFFFFF #x7FFFFFFF) #x7FFFFFFF)
@@ -99,6 +114,14 @@
     (run 'msuba.s :fs 1 :ft 1) (want "msuba.s 12 - 4" (mips-facc cpu) #x41000000)
     (run 'adda.s :fs 1 :ft 2) (want "adda.s 2 + 3" (mips-facc cpu) #x40A00000)
     (run 'suba.s :fs 1 :ft 2) (want "suba.s 2 - 3" (mips-facc cpu) #xBF800000)
+    ;; the accumulator's sums are the adder's too [PS2AUTOTESTS]
+    (setf-f 1 #xFFFFFFFF) (setf-f 2 #x3F800000)
+    (run 'adda.s :fs 1 :ft 2) (want "adda.s -MAX + 1 = -MAX" (mips-facc cpu) #xFFFFFFFF)
+    (setf-f 1 #x7FFFFFFF)
+    (run 'suba.s :fs 1 :ft 2) (want "suba.s MAX - 1 = MAX" (mips-facc cpu) #x7FFFFFFF)
+    (setf (mips-facc cpu) #x7F800001)
+    (want "msub.s #x7F800001 - 1 * 1" (op 'msub.s #x3F800000 #x3F800000) #x7F800001)
+    (run 'msuba.s :fs 1 :ft 2) (want "msuba.s #x7F800001 - 1 * 1" (mips-facc cpu) #x7F800001)
     ;; compares, C and the branches
     (flet ((cmp (name a b) (setf-f 1 a) (setf-f 2 b) (run name :fs 1 :ft 2) (bit-at (mips-fcr31 cpu) 23)))
       (want "c.lt.s -1 < 1" (cmp 'c.lt.s #xBF800000 #x3F800000) 1)

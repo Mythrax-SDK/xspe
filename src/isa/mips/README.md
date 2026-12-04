@@ -162,8 +162,9 @@ set).
 * **Field names** are mipsgen's: in `vdiv`/`vrsqrt`/`vsqrt` the field
   called `fsf` (bits 24..23) is the manual's ftf (ft's lane) and `bc` (bits
   22..21) the manual's fsf (fs's lane).
-* **Approximate or left out** (each documented in its file): the EE
-  adder's one-ulp differences from a truncated exact sum (eefloat.lisp);
+* **Approximate or left out** (each documented in its file): the VUs'
+  adder's one-ulp differences from a truncated exact sum (eefloat.lisp;
+  the FPU's adder has its rule, `fpu-align` in fpu.lisp);
   PMADDW's HI correction that PCSX2 applies; VU0 micro programs
   (`vcallms`/`vcallmsr` record TPC and VPU-STAT, a machine runs them);
   Count/Compare, Random, the interrupt lines, CPCOND0, address

@@ -48,13 +48,12 @@
 ;;;; What this does not reproduce: the hardware's adder keeps fewer guard
 ;;;; bits than an exact sum, so that some sums of operands of different
 ;;;; exponents differ from the truncated exact sum by one unit in the last
-;;;; place (PCSX2 [PCSX2], commit 2d5faa6, does not model it either: its
-;;;; interpreter computes in the host's IEEE single with clamping). Its
-;;;; exact rule is not documented; when it is known it is a function of
-;;;; this file of its own (a rule on the operands' significands), not a
-;;;; primitive. The same holds for the FPU's multiply-add, which truncates
-;;;; the product before adding (done here) but whose exact intermediate
-;;;; width is not documented.
+;;;; place. The FPU's adder has its rule, a rule on the operands'
+;;;; significands before EE-FADD (fpu.lisp, FPU-ALIGN: one guard bit); the
+;;;; VUs' sums are still the exact sum truncated, no console's result for
+;;;; them being at hand. The FPU's multiply-add truncates the product
+;;;; before adding (done here); its exact intermediate width is not
+;;;; documented.
 
 (in-package :isa.mips)
 

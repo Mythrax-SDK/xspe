@@ -238,7 +238,8 @@ they belong to.
   GPL-3.0-or-later; the files `pcsx2/R5900OpcodeTables.cpp` (SHA-256
   `b2ca3198b76b5bb152dfab9e46e049c0eaef9b9d94584c122af98726e6c05af0`),
   `R5900OpcodeImpl.cpp`, `MMI.cpp`, `FPU.cpp`, `R5900.cpp`, `COP2.cpp`,
-  `VU0.cpp`, `VUops.cpp`, `VUflags.cpp`, `DebugTools/DisR5900asm.cpp`
+  `VU0.cpp`, `VUops.cpp`, `VUflags.cpp`, `DebugTools/DisR5900asm.cpp`,
+  `x86/iFPUd.cpp` (FPU_ADD_SUB: the FPU adder's single guard bit)
   (read, not copied, except the decode tables); `pcsx2/SIO/Memcard/
   MemoryCardProtocol.cpp` and `pcsx2/SIO/Sio2.cpp` (the memory card's
   answers, src/sys/ps2/mcard.lisp). An EE implementation

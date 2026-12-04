@@ -4,7 +4,8 @@
 ;;;; [EEUM] (EE Core User's Manual) ch. 8 "FPU" and [EECORE] (EE Core
 ;;;; Instruction Set Manual) "COP1 instructions"; the arithmetic, which is
 ;;;; the EE's own (no infinities, NaNs or denormals, truncation, results
-;;;; clamped to +-MAX), is eefloat.lisp's. PCSX2 [PCSX2] (pcsx2/FPU.cpp,
+;;;; clamped to +-MAX), is eefloat.lisp's, after the FPU's adder has
+;;;; aligned the operands of a sum (FPU-ALIGN). PCSX2 [PCSX2] (pcsx2/FPU.cpp,
 ;;;; DebugTools/DisR5900asm.cpp at commit 2d5faa6) where it settles a
 ;;;; detail. The R3000A has no FPU: its table has the MIPS I COP1 encodings,
 ;;;; without semantics; every DEFMIPS here is (:only :r5900).
@@ -74,10 +75,44 @@
 (defconstant +ef-ou+ 3)                 ; O and U
 (defconstant +ef-di+ 12)                ; D and I
 
-;; ACC +- fs * ft: the product truncated first, its flags kept
+;;; ---- the adder ----------------------------------------------------------------------
+;;; The FPU's adder does not sum exactly and then truncate. It aligns the
+;;; operand of the smaller exponent to the other one and keeps one guard
+;;; bit below the larger operand's last place: the bits of the smaller
+;;; operand below the guard bit are dropped before the sum. An operand
+;;; whose exponent is 25 or more below the other's leaves a zero of its
+;;; sign. On a console [PS2AUTOTESTS] (ee_fpu/arithmetic): -MAX + 1 = -MAX,
+;;; MAX - 1 = MAX, #x7F800001 - 1 = #x7F800001, where the exact sums
+;;; truncated end in ...E and ...0. Those lines have exponents 128 apart;
+;;; that the adder keeps one guard bit, no more, is PCSX2's [PCSX2]
+;;; (pcsx2/x86/iFPUd.cpp, FPU_ADD_SUB, "the PS2 uses a single guard bit?").
+;;; A sum of operands of the same sign is the exact sum truncated either
+;;; way; a difference can be one unit of the last place larger.
+
+(defun fpu-align (x y)
+  "the single X as the adder takes it beside Y: its bits below the guard
+   bit of Y's exponent dropped"
+  (declare (type (unsigned-byte 32) x y))
+  (let ((d (- (ef-bexp y) (ef-bexp x))))
+    (cond ((< d 2) x)
+          ((> d 24) (logand x #x80000000))
+          (t (ash (ash x (- 1 d)) (- d 1))))))
+
+(defun fpu-fadd (a b)
+  "A + B by the FPU's adder"
+  (declare (type (unsigned-byte 32) a b))
+  (ee-fadd (fpu-align a b) (fpu-align b a)))
+
+(defun fpu-fsub (a b)
+  "A - B by the FPU's adder"
+  (declare (type (unsigned-byte 32) a b))
+  (ee-fsub (fpu-align a b) (fpu-align b a)))
+
+;; ACC +- fs * ft: the product truncated first, its flags kept; the sum by
+;; the adder (#x7F800001 - 1 * 1 = #x7F800001 [PS2AUTOTESTS], ee_fpu/muldiv)
 (defmacro fpu-madd (acc a b sub)
   `(let* ((p (ee-fmul ,a ,b))
-          (r (ee-fadd ,acc (wrap 32 ,(if sub '(ee-fneg (wrap 32 p)) 'p)))))
+          (r (fpu-fadd ,acc (wrap 32 ,(if sub '(ee-fneg (wrap 32 p)) 'p)))))
      (logior r (logand p #xF00000000))))
 
 ;;; ---- moves ([EECORE] MFC1 MTC1 CFC1 CTC1 LWC1 SWC1 MOV.S) ----------------------------
@@ -108,9 +143,9 @@
 ;;; ---- arithmetic ([EECORE] ADD.S SUB.S MUL.S DIV.S SQRT.S RSQRT.S ABS.S NEG.S) ---------
 
 (defmips add.s (:only :r5900) (:asm "add.s" fd fs ft) (:doc "Floating Point Add")
-  (fpu-set (reg fpr fd) (ee-fadd (reg fpr fs) (reg fpr ft)) +ef-ou+))
+  (fpu-set (reg fpr fd) (fpu-fadd (reg fpr fs) (reg fpr ft)) +ef-ou+))
 (defmips sub.s (:only :r5900) (:asm "sub.s" fd fs ft) (:doc "Floating Point Subtract")
-  (fpu-set (reg fpr fd) (ee-fsub (reg fpr fs) (reg fpr ft)) +ef-ou+))
+  (fpu-set (reg fpr fd) (fpu-fsub (reg fpr fs) (reg fpr ft)) +ef-ou+))
 (defmips mul.s (:only :r5900) (:asm "mul.s" fd fs ft) (:doc "Floating Point Multiply")
   (fpu-set (reg fpr fd) (ee-fmul (reg fpr fs) (reg fpr ft)) +ef-ou+))
 (defmips div.s (:only :r5900) (:asm "div.s" fd fs ft) (:doc "Floating Point Divide")
@@ -129,9 +164,9 @@
 ;;; ---- the accumulator ([EECORE] ADDA.S SUBA.S MULA.S MADD.S MSUB.S MADDA.S MSUBA.S) ---
 
 (defmips adda.s (:only :r5900) (:asm "adda.s" fs ft) (:doc "Floating Point Add to Accumulator")
-  (fpu-set (reg facc) (ee-fadd (reg fpr fs) (reg fpr ft)) +ef-ou+))
+  (fpu-set (reg facc) (fpu-fadd (reg fpr fs) (reg fpr ft)) +ef-ou+))
 (defmips suba.s (:only :r5900) (:asm "suba.s" fs ft) (:doc "Floating Point Subtract to Accumulator")
-  (fpu-set (reg facc) (ee-fsub (reg fpr fs) (reg fpr ft)) +ef-ou+))
+  (fpu-set (reg facc) (fpu-fsub (reg fpr fs) (reg fpr ft)) +ef-ou+))
 (defmips mula.s (:only :r5900) (:asm "mula.s" fs ft) (:doc "Floating Point Multiply to Accumulator")
   (fpu-set (reg facc) (ee-fmul (reg fpr fs) (reg fpr ft)) +ef-ou+))
 ;; MADD.S: "fd <- ACC + fs * ft"; MSUB.S: "fd <- ACC - fs * ft"
