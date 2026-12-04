@@ -3,9 +3,9 @@
 ;;;;
 ;;;; The R3000A's system control coprocessor as the PS1 has it, from [R3000]
 ;;;; ch. 3-4 and [PSXSPX] ("CPU Specifications": "COP0 - Register Summary",
-;;;; "Exception Handling", "Misc", "Debug Registers"). It has no TLB (tlbr,
-;;;; tlbwi, tlbwr, tlbp and every cop0 command but rfe are reserved
-;;;; instructions: they have no semantics here). Registers (mips-cop0):
+;;;; "Exception Handling", "Misc", "Debug Registers"), and from what a console
+;;;; printed for the cpu/cop program of [PS1TESTS]. It has no TLB: tlbr,
+;;;; tlbwi, tlbwr and tlbp are reserved instructions. Registers (mips-cop0):
 ;;;;
 ;;;;    3 BPC   5 BDA   7 DCIC   9 BDAM   11 BPCM   the debug registers, R/W
 ;;;;            (stored; their breakpoints are not raised, see below)
@@ -28,11 +28,27 @@
 ;;;; ONE opcode"). In user mode (SR.KUc = 1) without SR.CU0, the registers
 ;;;; 0-15 and rfe raise a coprocessor unusable exception, registers 16-31
 ;;;; ("Garbage") do not and read here as stored (mtc0 does not write them,
-;;;; so 0). Reading registers 0-2, 4 and 10 is a reserved instruction. lwc0,
-;;;; swc0, bc0f and bc0t raise a coprocessor unusable exception ("Not
-;;;; supported by the CPU"), and so does every coprocessor 1 and 3
-;;;; instruction (the PS1 has neither) with Cause.CE = 1 or 3. Coprocessor 2
-;;;; (the GTE, gte.lisp) is usable only with SR.CU2 set.
+;;;; so 0). Reading registers 0-2, 4 and 10 is a reserved instruction. bc0f
+;;;; and bc0t raise a coprocessor unusable exception ("Not supported by the
+;;;; CPU"). Coprocessor 2 (the GTE, gte.lisp) is usable only with SR.CU2 set.
+;;;;
+;;;; What the enable bits decide, as the console shows it ([PS1TESTS]
+;;;; cpu/cop, which runs in kernel mode and asks only whether an exception
+;;;; came, and for coprocessor 3 that its code is 0Bh):
+;;;;   - swc0 raises an exception without SR.CU0, in kernel mode too, and none
+;;;;     with it. [PSXSPX] gives the code (0Bh). lwc0 is described the same
+;;;;     way *(unverified)*: [PSXSPX] names both under one heading.
+;;;;   - A cop0 command that is not rfe and not one of the four TLB commands
+;;;;     raises no exception when coprocessor 0 is usable. The console shows
+;;;;     it for command 00h; the other numbers are *(unverified)*.
+;;;;   - A coprocessor 1 or 3 instruction (the PS1 has neither) raises a
+;;;;     coprocessor unusable exception, Cause.CE 1 or 3, without SR.CU1 or
+;;;;     SR.CU3, and none with it. The console shows it for mfc1, mfc3 and
+;;;;     swc3; the other instructions follow the same rule *(unverified)*.
+;;;; An instruction that raises no exception here has no effect: what an
+;;;; absent coprocessor gives to mfc, cfc and swc, which way its branch
+;;;; goes, and what swc0 stores are not known, so rt, the pc and the memory
+;;;; stay as they are *(unverified)*.
 ;;;;
 ;;;; Exceptions. A step leaves an exception in mips-exc (exec.lisp);
 ;;;; (r3000a-take-exception cpu) enters it as the R3000A does: Cause.ExcCode
@@ -68,6 +84,9 @@
 ;; coprocessor 0 usable: kernel mode (SR.KUc = 0) or SR.CU0 [PSXSPX] "cop0r12"
 (defmacro r3k-cop0-usable () `(or (= (bit-at (reg cop0 12) 1) 0) (= (bit-at (reg cop0 12) 28) 1)))
 
+;; SR.CUn, the enable bit of coprocessor N [PSXSPX] "cop0r12"
+(defmacro r3k-cop-enabled (n) `(= (bit-at (reg cop0 12) ,(+ 28 n)) 1))
+
 ;; coprocessor N unusable: Cause.CE <- N, and the exception
 (defmacro raise-cpu (n) `(raise :cop-unusable :unit ,n))
 
@@ -99,24 +118,40 @@
       (set-reg cop0 12 (logior (logand (reg cop0 12) #xFFFFFFF0) (bit-field (reg cop0 12) 2 4)))
       (raise-cpu 0)))
 
-;; "mov [mem],cop0reg / mov cop0reg,[mem]", "jf/jt cop0flg": "Trying to
-;; execute these opcodes causes a Coprocessor Unusable Exception"
+;; a cop0 command that is not rfe (whose encoding has more fixed bits, so
+;; the decoder takes it first): "Trying to execute the TLBxx opcodes causes
+;; a Reserved Instruction Exception" for 01h, 02h, 06h and 08h; another
+;; number raises nothing ([PS1TESTS] cpu/cop testCop0InvalidOpcode, command
+;; 00h with SR.CU0). Unusable as rfe is *(unverified)*
+(defmips c0 (:only :r3000a) (:asm "c0" cofun) (:doc "a coprocessor 0 command the R3000A does not have")
+  (if (r3k-cop0-usable)
+      (case (wrap 6 cofun)
+        ((1 2 6 8) (raise :illegal)))
+      (raise-cpu 0)))
+
+;; "mov [mem],cop0reg / mov cop0reg,[mem]": "Trying to execute these
+;; opcodes causes a Coprocessor Unusable Exception", which the console
+;; shows without SR.CU0 only, kernel mode or not ([PS1TESTS] cpu/cop
+;; testSwc0Disabled, testSwc0Enabled)
 (defmips lwc0 (:only :r3000a) (:asm "lwc0" rt (simm imm) rs) (:doc "Load Word to Coprocessor 0")
-  (raise-cpu 0))
+  (unless (r3k-cop-enabled 0) (raise-cpu 0)))
 (defmips swc0 (:only :r3000a) (:asm "swc0" rt (simm imm) rs) (:doc "Store Word from Coprocessor 0")
-  (raise-cpu 0))
+  (unless (r3k-cop-enabled 0) (raise-cpu 0)))
+;; "jf/jt cop0flg": the same sentence of [PSXSPX]; not measured with SR.CU0
 (defmips bc0f (:only :r3000a) (:asm "bc0f" (b-rel offset)) (:doc "Branch on Coprocessor 0 False")
   (raise-cpu 0))
 (defmips bc0t (:only :r3000a) (:asm "bc0t" (b-rel offset)) (:doc "Branch on Coprocessor 0 True")
   (raise-cpu 0))
 
-;; coprocessors 1 and 3, which the PS1 does not have: each instruction
-;; raises a coprocessor unusable exception (Cause.CE 1 or 3)
+;; coprocessors 1 and 3, which the PS1 does not have: without SR.CU1 or
+;; SR.CU3 each instruction raises a coprocessor unusable exception
+;; (Cause.CE 1 or 3); with it, none ([PS1TESTS] cpu/cop testCop1Enabled,
+;; testCop3Enabled, testSwc3Enabled) and no effect
 (defmacro define-r3k-absent-cop (n &rest names)
   `(progn
      ,@(mapcar (lambda (name)
                  `(defmips ,name (:only :r3000a) (:doc ,(format nil "coprocessor ~D (absent on the PS1)" n))
-                    (raise-cpu ,n)))
+                    (unless (r3k-cop-enabled ,n) (raise-cpu ,n))))
                names)))
 
 (define-r3k-absent-cop 1 mfc1 mtc1 cfc1 ctc1 bc1f bc1t lwc1 swc1 c1)

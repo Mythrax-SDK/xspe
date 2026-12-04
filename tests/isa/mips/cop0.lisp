@@ -2,7 +2,11 @@
 ;; Exception Handling") and [R3000] ch. 3-4: mfc0's delay, mtc0's writable
 ;; bits, rfe, the exception entry (ExcCode, EPC, BD, BT, TAR, the SR mode
 ;; stack, the vectors, BadVaddr, CE), interrupts (and a GTE command under
-;; one), and the coprocessor unusable and reserved cases.
+;; one), and the coprocessor unusable and reserved cases. What the enable
+;; bits of SR decide for swc0, a cop0 command that the CPU does not have and
+;; the absent coprocessors 1 and 3 is the console's result for the cpu/cop
+;; program of [PS1TESTS] (each "pass" line of its psx.log), on a program of
+;; our own.
 (in-package :isa.mips)
 
 (defvar *fails* 0)
@@ -133,19 +137,54 @@
   (load-at cpu #x1000 '(#x42000001))
   (r3000a-sys-step cpu)
   (want "tlbr: RI" (c0 13) (ash 10 2))
-  ;; coprocessors 1 and 3 do not exist: CpU with CE
-  (setf (c0 12) #x20000000 (c0 13) 0)
+  ;; coprocessors 1 and 3 do not exist: CpU with CE without SR.CU1 or SR.CU3
+  (setf (c0 12) 0 (c0 13) 0)
   (load-at cpu #x1000 '(#x44000000))
   (r3000a-sys-step cpu)
-  (want "mfc1 (CU1 set): CpU, CE 1" (c0 13) (logior (ash 1 28) (ash 11 2)))
+  (want "mfc1 without CU1: CpU, CE 1" (c0 13) (logior (ash 1 28) (ash 11 2)))
   (setf (c0 12) 0 (c0 13) 0)
   (load-at cpu #x1000 '(#x4E000000))
   (r3000a-sys-step cpu)
-  (want "cop3 command: CpU, CE 3" (c0 13) (logior (ash 3 28) (ash 11 2)))
+  (want "cop3 command without CU3: CpU, CE 3" (c0 13) (logior (ash 3 28) (ash 11 2)))
+  (setf (c0 12) 0 (c0 13) 0)
+  (load-at cpu #x1000 '(#x4C000000))
+  (r3000a-sys-step cpu)
+  (want "mfc3 without CU3: CpU, CE 3" (c0 13) (logior (ash 3 28) (ash 11 2)))
+  (setf (c0 12) 0 (c0 13) 0)
+  (load-at cpu #x1000 '(#xEC810000))
+  (r3000a-sys-step cpu)
+  (want "swc3 without CU3: CpU, CE 3" (c0 13) (logior (ash 3 28) (ash 11 2)))
   (setf (c0 12) 0 (c0 13) 0)
   (load-at cpu #x1000 '(#xC0000000))
   (r3000a-sys-step cpu)
-  (want "lwc0: CpU, CE 0" (c0 13) (ash 11 2))
+  (want "lwc0 without CU0: CpU, CE 0" (c0 13) (ash 11 2))
+  ;; swc0 needs SR.CU0 itself: kernel mode is not sufficient
+  (setf (c0 12) 0 (c0 13) 0)
+  (load-at cpu #x1000 '(#xE0810000))
+  (r3000a-sys-step cpu)
+  (want "swc0 in kernel mode without CU0: CpU" (c0 13) (ash 11 2))
+  (want "swc0 without CU0: pc at the vector" (mips-pc cpu) #x80000080)
+  ;; with the enable bit, the console has no exception for these five. The
+  ;; program is one instruction, then an addiu that shows that it ran
+  (flet ((quiet (what sr word)
+           (setf (c0 12) sr (c0 13) 0 (c0 14) 0 (r 4) #x2000 (r 14) 0)
+           (mips-store 32 #x2000 #x600DF00D)
+           (load-at cpu #x1000 (list word '(addiu 14 0 1)))
+           (r3000a-sys-step cpu) (r3000a-sys-step cpu)
+           (want (format nil "~A: no exception" what) (c0 13) 0)
+           (want (format nil "~A: the next ran" what) (r 14) 1)
+           (want (format nil "~A: pc" what) (mips-pc cpu) #x1008)
+           (want (format nil "~A: SR" what) (c0 12) sr)))
+    (quiet "cop0 command 00h, CU0" #x10000000 #x43E00000)
+    (quiet "swc0 $1,0($4), CU0" #x10000000 #xE0810000)
+    (quiet "mfc1 $0,$0, CU1" #x20000000 #x44000000)
+    (quiet "mfc3 $0,$0, CU3" #x80000000 #x4C000000)
+    (quiet "swc3 $1,0($4), CU3" #x80000000 #xEC810000))
+  ;; the TLB commands stay reserved with SR.CU0 too
+  (setf (c0 12) #x10000000 (c0 13) 0)
+  (load-at cpu #x1000 '(#x42000008))
+  (r3000a-sys-step cpu)
+  (want "tlbp with CU0: RI" (c0 13) (ash 10 2))
   ;; returning: the handler's jr k0 with rfe in its slot
   (setf (c0 12) #x0000000C (r 26) #x1004)
   (load-at cpu #x80000080 '((jr 26) (rfe)))

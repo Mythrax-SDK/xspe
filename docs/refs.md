@@ -208,6 +208,14 @@ they belong to.
   Memory Cards" (the pad's sequence), "Kernel (BIOS)" (the function tables,
   memory map, events, threads, exceptions), "CDROM File Formats" (SYSTEM.CNF,
   PS-X EXE), each cited where used (`docs/<chapter>.md` of the same commit).
+- **[PS1TESTS]** J. Czekański. *ps1-tests*,
+  https://github.com/JaCzekanski/ps1-tests, commit
+  `f727802fead11f1daa7549285548392ef87749cb` (2023-03-05), MIT. Test
+  programs for the PS1, each with the log that a console printed
+  (`<area>/<program>/psx.log`). Read for facts only: what a program
+  executes (`main.cpp`) and which result the console gave. The description
+  that relies on a result names the program and its test, and the tests of
+  xspe use programs of their own.
 - **[EECORE]** Sony Computer Entertainment Inc. *EE Core Instruction Set
   Manual* (PlayStation 2 developer documentation). The R5900's own
   instructions (MULT with rd, MADD, pipeline 1, SA, LQ/SQ, MMI, COP0, the

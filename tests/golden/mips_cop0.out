@@ -40,9 +40,34 @@ user mode with CU0: mfc0 SR              10000002
 mfc2 without CU2: CpU, CE 2              2000002C
 mfc0 r4: RI                              00000028
 tlbr: RI                                 00000028
-mfc1 (CU1 set): CpU, CE 1                1000002C
-cop3 command: CpU, CE 3                  3000002C
-lwc0: CpU, CE 0                          0000002C
+mfc1 without CU1: CpU, CE 1              1000002C
+cop3 command without CU3: CpU, CE 3      3000002C
+mfc3 without CU3: CpU, CE 3              3000002C
+swc3 without CU3: CpU, CE 3              3000002C
+lwc0 without CU0: CpU, CE 0              0000002C
+swc0 in kernel mode without CU0: CpU     0000002C
+swc0 without CU0: pc at the vector       80000080
+cop0 command 00h, CU0: no exception      00000000
+cop0 command 00h, CU0: the next ran      00000001
+cop0 command 00h, CU0: pc                00001008
+cop0 command 00h, CU0: SR                10000000
+swc0 $1,0($4), CU0: no exception         00000000
+swc0 $1,0($4), CU0: the next ran         00000001
+swc0 $1,0($4), CU0: pc                   00001008
+swc0 $1,0($4), CU0: SR                   10000000
+mfc1 $0,$0, CU1: no exception            00000000
+mfc1 $0,$0, CU1: the next ran            00000001
+mfc1 $0,$0, CU1: pc                      00001008
+mfc1 $0,$0, CU1: SR                      20000000
+mfc3 $0,$0, CU3: no exception            00000000
+mfc3 $0,$0, CU3: the next ran            00000001
+mfc3 $0,$0, CU3: pc                      00001008
+mfc3 $0,$0, CU3: SR                      80000000
+swc3 $1,0($4), CU3: no exception         00000000
+swc3 $1,0($4), CU3: the next ran         00000001
+swc3 $1,0($4), CU3: pc                   00001008
+swc3 $1,0($4), CU3: SR                   80000000
+tlbp with CU0: RI                        00000028
 jr k0 / rfe: pc                          00001004
 jr k0 / rfe: SR popped                   00000003
 0 wrong

@@ -1,4 +1,4 @@
-r3000a: encodings 174, with semantics 114
+r3000a: encodings 174, with semantics 115
   add      000000 rs:5 rt:5 rd:5 00000100000 add rd rs rt
   addi     001000 rs:5 rt:5 imm:16 addi rt rs (simm imm)
   addu     000000 rs:5 rt:5 rd:5 00000100001 addu rd rs rt
@@ -60,6 +60,7 @@ r3000a: encodings 174, with semantics 114
   mfc0     01000000000 rt:5 rd:5 00000000000 mfc0 rt rd
   mtc0     01000000100 rt:5 rd:5 00000000000 mtc0 rt rd
   rfe      01000010000000000000000000010000 rfe
+  c0       0100001 cofun:25 c0 cofun
   lwc0     110000 rs:5 rt:5 imm:16 lwc0 rt (simm imm) rs
   swc0     111000 rs:5 rt:5 imm:16 swc0 rt (simm imm) rs
   bc0f     0100000100000000 offset:16 bc0f (b-rel offset)
@@ -536,7 +537,7 @@ r3000a assembler: 00851820 00E83021 2549FFF9 018D5823 01F07024 02538825 02B6A026
 r3000a encoders: 00E83021 2549FFF9 8FAFFFF0 08100004
 r5900 assembler: 00851820 00E83021 2549FFF9 018D5823 01F07024 02538825 02B6A026 0319B827 3062FF00 34A41234 3C068001 00083940 014B482A 01AE602B 8FAFFFF0 AFB00028 1420FFFE 10430004 08100004 0C100008 03E00008
 r5900 encoders: 00E83021 2549FFF9 8FAFFFF0 08100004
-r3000a round trips: 2276, decoded as another instruction with the word: 4
+r3000a round trips: 2292, decoded as another instruction with the word: 8
 r5900 round trips: 8358, decoded as another instruction with the word: 2
 mult: r3000a 000000 rs:5 rt:5 0000000000011000, r5900 000000 rs:5 rt:5 rd:5 00000011000
 [exit 0]
