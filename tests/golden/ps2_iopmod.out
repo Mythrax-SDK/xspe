@@ -1,0 +1,33 @@
+iop: module 1 testA at 00010000, 32800 bytes
+ok A loads: id 1
+ok A at #x10000, its size
+ok a pointer in its data relocated (R_MIPS_32)
+ok its bss zeroed
+ok its loadcore stub: j to RegisterLibraryEntries' trap
+ok its sysclib stub: j to strlen's trap
+ok the HI16 of #x18010: 2, its LO16 #x8010
+iop: module 1's start returned 00000000
+ok A's start: 0, it stays
+ok its registration: 0, strlen 9
+ok testlib 1.2 known, 5 functions, its table
+ok argv: m a bc
+iop: module 2 testB at 00018100, 116 bytes
+ok B loads: id 2, after A
+ok its stub of testlib's 4: j to A's add
+ok its stub of 9, past the table: jr ra still
+iop: module 2's start returned 00000001
+ok B's start: 1, it does not stay
+ok its memory given back
+ok 40 + 2 through A, and 9's stub returned what v0 held
+iop: testC imports testlib 2.1: no library of that name and major version: the module does not load (-200)
+ok C imports testlib 2.1: it does not load
+iop: testD imports nolib 1.1: no library of that name and major version: the module does not load (-200)
+ok D imports nolib: it does not load
+iop: module 3 testA at 00018100, 32800 bytes
+ok A again: id 3
+iop: module 3's start returned 00000000
+ok its start: 0
+ok its registration refused: KE_LIBRARY_FOUND
+iop: a module that is not an IRX (an ELF of type #xFF80 for MIPS): it does not load (-201)
+ok not an IRX: it does not load
+[exit 0]

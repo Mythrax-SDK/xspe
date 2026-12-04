@@ -50,7 +50,7 @@
 ;;; thread status (ReferThreadStatus): 1 RUN (or ready), 4 WAIT, 8 SUSPEND, 12 WAITSUSPEND, 16 DORMANT
 (declaim (type (simple-array (unsigned-byte 8) (256)) *thr-status* *thr-prio* *thr-init-prio* *thr-wait*)
          (type (simple-array (unsigned-byte 32) (256)) *thr-entry* *thr-stack* *thr-stack-size* *thr-gp*
-               *thr-wait-id* *thr-seq* *thr-wait-seq* *thr-heap* *thr-attr* *thr-option*)
+               *thr-wait-id* *thr-seq* *thr-wait-seq* *thr-heap* *thr-attr* *thr-option* *thr-last-sc*)
          (type (simple-array (signed-byte 32) (256)) *thr-wakeups*)
          (type (simple-array (unsigned-byte 64) (16384)) *ctx-gpr*)
          (type (simple-array (unsigned-byte 64) (2816)) *ctx-misc*)
@@ -66,6 +66,7 @@
 (defparameter *thr-stack-size* (make-array 256 :element-type '(unsigned-byte 32) :initial-element 0))
 (defparameter *thr-gp* (make-array 256 :element-type '(unsigned-byte 32) :initial-element 0))
 (defparameter *thr-wait-id* (make-array 256 :element-type '(unsigned-byte 32) :initial-element 0))
+(defparameter *thr-last-sc* (make-array 256 :element-type '(unsigned-byte 32) :initial-element 0)) ; its last syscall
 (defparameter *thr-seq* (make-array 256 :element-type '(unsigned-byte 32) :initial-element 0))
 (defparameter *thr-wait-seq* (make-array 256 :element-type '(unsigned-byte 32) :initial-element 0))
 (defparameter *thr-heap* (make-array 256 :element-type '(unsigned-byte 32) :initial-element 0))
@@ -409,7 +410,7 @@
     n))
 
 (defun kern-say-threads ()
-  "the threads, for the summary (--log 2): id, status, priority, wait, pc"
+  "the threads, for the summary (--log 1): id, status, priority, wait, pc, ra, the last syscall it made"
   (say 0 "kern: running " (udec *cur*) " pc " (hex (mips-pc *ee*) 8) " ra "
        (hex (ldb (byte 32 0) (aref (mips-gpr *ee*) 31)) 8) " in-irq " (udec *in-irq*)
        " interrupted pc " (hex (ldb (byte 32 0) (aref *ctx-misc* 5)) 8) " ra " (hex (ldb (byte 32 0) (aref *ctx-gpr* 31)) 8))
@@ -418,5 +419,6 @@
       (say 0 "kern: thread " (udec id) " status " (udec (aref *thr-status* id)) " prio " (udec (aref *thr-prio* id))
            " wait " (udec (aref *thr-wait* id)) " id " (udec (aref *thr-wait-id* id))
            " pc " (hex (ldb (byte 32 0) (aref *ctx-misc* (+ (* id 11) 5))) 8)
-           " ra " (hex (ldb (byte 32 0) (aref *ctx-gpr* (+ (* id 64) 31))) 8))))
+           " ra " (hex (ldb (byte 32 0) (aref *ctx-gpr* (+ (* id 64) 31))) 8)
+           " last syscall " (dec (sext 32 (aref *thr-last-sc* id))))))
   nil)

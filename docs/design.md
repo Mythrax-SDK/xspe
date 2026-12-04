@@ -71,7 +71,9 @@ by what things are, not by the PS3:
   makes each model its own ISA on one state.
 * **Machines.** `src/sys/<machine>` is a machine: the guest ISAs it needs,
   its firmware (HLE) and its loader. `src/lib` has the formats any machine
-  may use (ELF, ISO 9660, AES, inflate, SHA-1). The PS3 is the first; the
+  may use (ELF, ISO 9660, AES, inflate, SHA-1); `src/dev` the devices
+  machines share, each described once and instantiated by each machine
+  (`src/dev/rcnt`, the root counters of the PS1 and of the PS2's IOP). The PS3 is the first; the
   PS1 (`-DXSPE_MACHINE=ps1`, src/sys/ps1/README.md) the second: its
   `machine.cmake` routes the R3000A's memory accesses through its memory
   map (the `mips-bus` switch) and runs its guests interpreted (`interp`),
@@ -226,6 +228,8 @@ src/sys/vita/hle  its HLE by NID: threads and their objects, memory blocks, time
                   the pad, the application's utilities
 src/sys/ps5       the PlayStation 5, a stub: x86-64 as a guest, what differs from the PS4 on the
                   shared Orbis loader and kernel; main.lisp
+src/dev/rcnt      root counters described once, a bank the PS1 and the PS2's IOP each make (their
+                  XSPE_MACHINE_BASE); the clocks, events and lines stay the machine's
 src/present       the presenter: the abstract graphics state as Vulkan commands, shown
 src/isel          instruction selection: the generic matcher, pair front-ends
 src/rec           the recompiler (x86-64 host): the core, pair glue

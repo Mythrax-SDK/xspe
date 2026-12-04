@@ -66,4 +66,11 @@ iop: reset with cdrom0:\IOP\OTHER.IMG;1: no FILEIO version in the image or its n
 ok reset: no version anywhere, the console's FILEIO
 ok LOADFILE: the console's own
 ok reset: no image, the console's FILEIO
+iop: LOADFILE's load of cdrom0:\IOP\SIO2MAN.IRX;1: the disc has no such file and no other device is here: KE_NOFILE (-203) (said once, counted)
+ok LOADFILE's load: counted, its path kept
+ok a call: its server and function kept
+ok SMFLAG: SIFINIT, CMDINIT and BOOTEND, both ways
+ok the first lands: RPC_END
+ok its size cleared by the handler, the chain not set again: the second waits
+ok after sceSifSetDChain: SET_SREG lands
 [exit 0]

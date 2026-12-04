@@ -1,0 +1,18 @@
+ok the module loads
+ok sifman's DMA reached the EE
+ok sifcmd's command queued: 16 bytes, its cid
+ok the server waits in its loop
+iop: a bind of server 00000998, which no module registered and the HLE does not stand for: none, and the EE binds again (said once, counted)
+ok before LOADFILE ran a module, a bind of no one's server: none
+ok a bind of no one's server: none
+ok counted, the first's server kept for the summary
+ok a bind of the module's: its sd and buffer
+ok a bind of FILEIO: the HLE's
+ok a call to a module's server waits for the IOP
+ok its answer: each byte + 3, size 8
+ok its RPC_END: the call's words, cid #x8000000A
+ok three calls answered in order
+ok the server waits again
+ok after an IOP reset: no module, no server, no thread, sysmem as at the start
+ok and a bind of the module's server: none
+[exit 0]

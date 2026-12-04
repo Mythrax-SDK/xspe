@@ -1,0 +1,18 @@
+ok CTRL #x3BC reads back #x3B0
+ok RECV3: 3 bytes to send
+ok done: ISTAT bit 0, line 17
+ok RECV1 #x1D100: none answered; RECV2 #xF
+ok RECV3: 3 bytes of answer, none left to send
+ok the answer: FF FF FF
+ok ISTAT written back: clear
+ok two, none answered: RECV1 #x3D200
+ok its 3 bytes, zeros past them to the 5 it answers
+ok RECV1 #x1100: it answered
+ok its answer
+ok SIO2in done at once: CHCR's start clear, MADR on by 32
+ok SIO2out waits for the answers
+ok each transfer's bytes from its own block
+ok each answer in its own block
+ok SIO2out done; its flag in DICR2, DICR's master, line 3
+ok a 1 written to the flag clears it, and DICR's master
+[exit 0]

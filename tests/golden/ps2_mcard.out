@@ -1,0 +1,17 @@
+ok no card: FF, RECV1 #x1D100
+ok 11h probe: 00 00 2B 55, RECV1 #x1100
+ok 28h: 2B, the terminator twice
+ok 27h 5A: 00 2B 5A
+ok 28h then: 5A
+ok 26h: 512, 16, 16384, their xor 52, the terminator
+ok 22h sector 3: 2B 5A at its end
+ok 42h AA BB CC DE: zeros, their xor 03, 5A
+ok 23h, 43h 4: the bytes, their xor
+ok the 16 spare bytes after the sector's 512 are FF
+ok a write only clears bits: AA and 0F, 0A
+ok 82h through sector 20: 2B 5A
+ok sector 17 (its block) erased, sector 3 not
+ok F3h: the terminator back to 55
+ok F0h 01 with 8 bytes: zeros, their xor, the terminator
+ok a pad's byte on the card's port: no answer
+[exit 0]

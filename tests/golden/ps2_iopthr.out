@@ -1,0 +1,17 @@
+ok the module loads
+iop tty: t -12 beef hey Z|   42|ab  |007
+ok the log so far: AHShsxeLd, then 1 w 2
+ok H got 7 and its id
+ok PollSema at 0, SignalSema past the maximum
+ok WakeupThread of dormant L, its status
+ok the start's thread first, then H and L
+ok W: WaitEventFlag 0, resbits 3, the flag cleared, PollEventFlag KE_EVF_COND
+ok CpuSuspendIntr: 0 then KE_CPUDI, the state 1 then 0; resumed: I_CTRL 1
+ok sysmem: freed, freed again -1, taken again at its address
+ok printf's count, sprintf's text and count
+ok the handler registered
+ok Q (thread 6) runs, the start waiting
+ok the handler's argument, then the log: v, q, D
+ok Q's s0 kept across the switch
+ok the start returned 0, the IOP idles
+[exit 0]

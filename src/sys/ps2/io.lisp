@@ -177,7 +177,10 @@
 
 ;;; ---- reads and writes ------------------------------------------------------------------------
 
-(defconstant +sif-smflg+ #x60000)          ; SIF_STAT_CMDINIT | SIF_STAT_BOOTEND (Play!'s SIF reset value)
+;; SMFLAG once the IOP is up: SIF_STAT_SIFINIT, which the IOP's sifman sets, CMDINIT, which its sifcmd sets
+;; and the EE's sceSifInitCmd waits for, and BOOTEND ([PS2SDK] sifman.c, sifcmd.c; [PLAY]'s reset value has the
+;; last two). The EE's writes that clear them before an IOP reset are not kept: the IOP here is up again at once.
+(defconstant +sif-smflg+ #x70000)
 
 (defun io-read32 (p)
   "a 32-bit read of the EE register at physical P"

@@ -1,0 +1,32 @@
+ok the module loads
+ok at the kernel's start, SIF0's and SIF1's channels enabled in DICR2, DICR's master, the DMA line
+iop: sifcmd's table of user commands now at 000103DC, 4 of them
+iop: SIF command 00000002 goes to a module's handler at 00010260
+iop: SIF command 80000019 goes to a module's handler at 000102BC
+ok SIO2in's code registered and enabled: 0, 0; its enable in DICR2
+ok sifman's, sifcmd's and intrman's taken (KE_FOUND_HANDLER), #x2E no code (KE_ILLEGAL_INTRCODE)
+ok DisableIntr of SIO2out's: KE_INTRDISABLE; enabled with #x200 (bits 21 and 12), then 0 and #x22D
+ok SetDmaIntr: 1; the bytes at the EE's
+ok its function ran once, in SIF0's interrupt, with its argument; SetDma's had none
+ok the module waits for nothing: the IOP idles
+ok SIO2in's flag up in DICR2, DICR's master flag
+ok its handler ran in the interrupt with its argument; the flag cleared, its 0 turned the channel off
+ok a second end raises nothing: the handler not called again
+ok packets for modules: nothing to the EE yet, SIF1's flag up
+ok #x8000001A, no module's: the HLE's answer
+ok user command 2's handler: both packets in order, its harg, the second in sifcmd's next slot
+ok system command #x80000019's: its payload and harg; no answer from the HLE
+ok sifcmd's table of user commands in the module: command 2's handler and harg
+iop: sifcmd's table of user commands now at 00061000, 16 of them
+iop: sifcmd's table of user commands now at 000103DC, 4 of them
+ok sceSifSetCmdBuffer gives back the table it replaces: the module's, then the new one
+iop: SIF command 00000002 has no module's handler now
+sif: command 00000002 not handled
+ok after RemoveCmdHandler(2): no one's, the handler not called
+ok the disc opens
+ok an image with CDVDMAN: its .iopmod's version
+ok sceCdSC(-9): that version
+ok an image without: none
+iop: sceCdSC asks cdvdman's version, and the IOP runs the console's own cdvdman, whose version the kit has not: it returns -1
+ok sceCdSC(-9) then: -1, said
+[exit 0]

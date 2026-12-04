@@ -34,7 +34,7 @@
 (defconstant +rpc-xor+ #xACACACAC)
 
 (declaim (type (unsigned-byte 32) *sif-ee-recv* *sif-data* *sif-data-size* *sif-mainaddr* *sifq-head*
-               *sifq-tail* *sif-busy* *iop-heap* *iop-modules* *iop-calls* *iop-unknown*)
+               *sifq-tail* *sif-busy* *iop-modules* *iop-calls* *iop-unknown*)
          (type (simple-array (unsigned-byte 32) (1024)) *sifq*)
          (type (simple-array (unsigned-byte 32) (8)) *sif-sreg*))
 (defparameter *sif-ee-recv* 0)            ; the EE's command buffer (physical)
@@ -46,13 +46,20 @@
 (defparameter *sifq-tail* 0)
 (defparameter *sif-busy* 0)               ; 1: a packet delivered and not yet taken
 (defparameter *sif-sreg* (make-array 8 :element-type '(unsigned-byte 32) :initial-element 0))
-(defparameter *iop-heap* #x00100000)      ; the IOP heap's next block (sceSifAllocIopHeap)
 (defparameter *iop-modules* 0)            ; modules "loaded"
 (defparameter *iop-calls* 0)
 (defparameter *iop-unknown* 0)
+(declaim (type (unsigned-byte 32) *iop-bind-none* *iop-bind-none-sid*))
+(defparameter *iop-bind-none* 0)          ; binds answered none, and the first such server
+(defparameter *iop-bind-none-sid* 0)
 (declaim (type (unsigned-byte 32) *iop-fileio-version* *fio-reply* *fio-said*))
 (defparameter *iop-fileio-version* 1000)  ; FILEIO's version: the console's own modules' (Play!'s default),
                                           ; or the one in the image an IOP reset loaded
+(declaim (type (unsigned-byte 32) *iop-last-module* *iop-last-module-len* *iop-last-sid* *iop-last-fn*))
+(defparameter *iop-last-module* 0)        ; a copy of the last module path LOADFILE loaded (flat; 0: none yet)
+(defparameter *iop-last-module-len* 0)
+(defparameter *iop-last-sid* 0)           ; the last RPC call: its server and function, for the run's summary
+(defparameter *iop-last-fn* 0)
 (declaim (type (unsigned-byte 32) *iop-loadfile-version*))
 (defparameter *iop-loadfile-version* 0)   ; LOADFILE's, from the image an IOP reset loaded; 0: the console's own
 (defparameter *fio-reply* 0)              ; where FILEIO's newer protocol puts its answers (flat; 0: not given)
@@ -96,12 +103,14 @@
   nil)
 
 (defun sif-deliver ()
-  "the next queued packet into the EE's command buffer, with SIF0's interrupt, when the last one
-   was taken (isceSifSetDChain, or the handler cleared its header's size)"
-  (when (and (= *sif-busy* 1) (/= *sif-ee-recv* 0) (= (ram-read8 *sif-ee-recv*) 0))
-    (setq *sif-busy* 0))
+  "the next queued packet into the EE's command buffer, with SIF0's interrupt, once the EE set its SIF0 DMA chain
+   again after the last one (sceSifSetDChain), as the IOP's DMA lands nothing before; a handler that only cleared
+   the header's size has not taken it"
   (when (and (= *sif-busy* 0) (/= *sifq-head* *sifq-tail*) (/= *sif-ee-recv* 0))
     (let ((slot (* 16 (logand *sifq-head* 63))) (words (ceiling (logand (aref *sifq* (* 16 (logand *sifq-head* 63))) #xFF) 4)))
+      (when (>= *kern-log* 2)
+        (say 0 "sif: to the EE, command " (hex (aref *sifq* (+ slot 2)) 8) " (" (udec (* 4 words)) " bytes), "
+             (udec (wrap 32 (- *sifq-tail* *sifq-head* 1))) " more waiting"))
       (dotimes (i words) (ram-write32 (+ *sif-ee-recv* (* 4 i)) (aref *sifq* (+ slot i))))
       (setq *sifq-head* (wrap 32 (+ *sifq-head* 1)) *sif-busy* 1)
       (setf (d-stat) (logior (d-stat) (ash 1 5)))))
@@ -161,17 +170,47 @@
             (return-from image-name-version (if (< n 100) (* n 100) (* n 10))))))))
   0)
 
-(declaim (type (unsigned-byte 32) *img-fileio* *img-loadfile*))
+(declaim (type (unsigned-byte 32) *img-fileio* *img-loadfile* *img-cdvdman*))
 (defparameter *img-fileio* 0)
 (defparameter *img-loadfile* 0)
+(defparameter *img-cdvdman* 0)            ; the version the image's CDVDMAN carries in its .iopmod, 0 none
+
+(defun irx-iopmod-version (lba off)
+  "the version in the .iopmod of the IRX at byte OFF of the disc file at sector LBA -> it, or 0 when it is no IRX"
+  (declare (type (unsigned-byte 32) lba off))
+  (let* ((mark *stage-top*) (h (stage-alloc 512)) (v 0))
+    (declare (type (unsigned-byte 32) h v))
+    (cd-read-bytes lba off 512 h)
+    (when (= (ram-read32 h) #x464C457F)
+      (let ((phoff (ram-read32 (+ h 28))) (phnum (logior (ram-read8 (+ h 44)) (ash (ram-read8 (+ h 45)) 8))))
+        (dotimes (k (min phnum 8))
+          (let ((ph (+ h (min 480 (+ phoff (* 32 k))))))
+            (when (= (ram-read32 ph) #x70000080)
+              (cd-read-bytes lba (+ off (ram-read32 (+ ph 4))) 32 h)
+              (setq v (logior (ram-read8 (+ h 24)) (ash (ram-read8 (+ h 25)) 8)))
+              (return))))))
+    (setq *stage-top* mark)
+    v))
 
 (defun image-module-versions (path len)
   "the versions FILEIO's and LOADFILE's modules carry in the IOP image named at flat PATH (LEN bytes), in their
    idents (\"PsIIfileio  2800\", \"PsIIloadfile2800\"), read from the image on the disc: *IMG-FILEIO* and
-   *IMG-LOADFILE*, 0 for one the image has not (or no image)"
+   *IMG-LOADFILE*; and CDVDMAN's module version, *IMG-CDVDMAN*; 0 for one the image has not (or no image)"
   (declare (type (unsigned-byte 32) path len))
-  (setq *img-fileio* 0 *img-loadfile* 0)
+  (setq *img-fileio* 0 *img-loadfile* 0 *img-cdvdman* 0)
   (when (= (cd-lookup path len) 0)
+    ;; the image's directory (ROMDIR: entries of 16 bytes, a name of 10, its extended information's size, the
+    ;; file's size; the files one after the other at 16-byte steps): CDVDMAN's version, its .iopmod's
+    (let* ((mark *stage-top*) (dir (stage-alloc 2048)) (lba *iso-file-lba*) (size *iso-file-size*) (off 0))
+      (declare (type (unsigned-byte 32) dir lba size off))
+      (cd-read-bytes lba 0 (min 2048 size) dir)
+      (dotimes (k 128)
+        (let ((e (+ dir (* 16 k))))
+          (when (= (ram-read8 e) 0) (return))
+          (when (and (bytes= e "CDVDMAN") (= (ram-read8 (+ e 7)) 0) (< off size))
+            (setq *img-cdvdman* (irx-iopmod-version lba off)))
+          (setq off (+ off (logand (+ (ram-read32 (+ e 12)) 15) (lognot 15))))))
+      (setq *stage-top* mark))
     ;; sector by sector, the last 16 bytes of one kept in front of the next, for an ident across the two
     (let* ((mark *stage-top*) (buf (stage-alloc 2064)) (lba *iso-file-lba*) (size *iso-file-size*))
       (guest-zero buf 2064)
@@ -191,7 +230,8 @@
    \"rom0:UDNL\" then the image to load, such as \"cdrom0:\\IOP\\IOPRP280.IMG;1\"): the modules are the
    image's, FILEIO's and LOADFILE's versions with them: each module's own in the image, else the one the image's
    name says (as Play!'s IopBios.cpp); without an image, or one that says no version, the console's own (FILEIO
-   1000, as Play!; LOADFILE's below)"
+   1000, as Play!; LOADFILE's below). The IOP starts again: no module, thread, server or memory block of the
+   ones before stays"
   (declare (type (unsigned-byte 32) p))
   (let* ((arg (+ p 24)) (len (cstr-len arg (min (ram-read32 (+ p 16)) 80))) (sp 0))
     (declare (type (unsigned-byte 32) arg len sp))
@@ -210,12 +250,56 @@
           (say 0 "iop: reset with " (text path plen) ": FILEIO version " (udec *iop-fileio-version*)
                ", LOADFILE " (udec *iop-loadfile-version*))))))
   (setq *fio-reply* 0)
+  (iop-cpu-reset)
+  (iop-kernel-reset)
   nil)
 
+(declaim (type (unsigned-byte 32) *sif-call-packet*))
+(defparameter *sif-call-packet* 0)        ; the call being served (flat), for a server that answers later
+
+(defun sif-call-hle (p cid)
+  "the EE's call packet at flat P to a server of the HLE's (IOP-RPC)"
+  (declare (type (unsigned-byte 32) p cid))
+  (setq *sif-call-packet* p)
+  (let* ((sid (logxor (ram-read32 (+ p 52)) +rpc-xor+)) (fn (ram-read32 (+ p 32)))
+         (send (ram-read32 (+ p 36))) (recv (ram-read32 (+ p 40))) (recv-size (ram-read32 (+ p 44))))
+    (setq *iop-calls* (+ *iop-calls* 1) *iop-last-sid* sid *iop-last-fn* fn)
+    (when (>= *kern-log* 2)
+      (say 0 "sif: call " (hex sid 8) " fn " (hex fn 4) " send " (udec send) " recv " (hex recv 8) " "
+           (udec recv-size)))
+    (when (= (iop-rpc sid fn *sif-data* send (if (= recv 0) 0 (ee-addr recv)) recv-size) 1)
+      (sif-rend p cid 0 0)))
+  nil)
+
+(defun iop-bind-none (sid)
+  "a bind of SID, a server no one stands for: counted, the first said"
+  (declare (type (unsigned-byte 32) sid))
+  (setq *iop-bind-none* (+ *iop-bind-none* 1))
+  (when (= *iop-bind-none* 1)
+    (setq *iop-bind-none-sid* sid)
+    (say 0 "iop: a bind of server " (hex sid 8) ", which no module registered and the HLE does not stand for: "
+         "none, and the EE binds again (said once, counted)"))
+  nil)
+
+(defun iop-hle-server-p (sid)
+  "is SID one of the HLE's servers (IOP-RPC): fileio, the heap, loadfile, cdvdfsv's, mcserv, padman's"
+  (declare (type (unsigned-byte 32) sid))
+  (or (= sid #x80000001) (= sid #x80000003) (= sid #x80000006) (and (>= sid #x80000592) (<= sid #x8000059C))
+      (= sid #x80000400) (= sid #x80000100) (= sid #x80000101) (= sid #x8000010F) (= sid #x8000011F)))
+
 (defun sif-command (p)
-  "a command packet at flat P"
+  "a command packet at flat P: to the handler a module set for its command (iopsif.lisp), else the HLE's"
   (declare (type (unsigned-byte 32) p))
   (let ((cid (ram-read32 (+ p 8))))
+    (if (/= (iop-sif-handler cid) 0)
+        (iop-sif-to-module p)
+        (sif-command-hle p cid)))
+  nil)
+
+(defun sif-command-hle (p cid)
+  "a command packet at flat P that no module took: sifcmd's and sifrpc's own, and MSIFRPC's while no module serves it"
+  (declare (type (unsigned-byte 32) p cid))
+  (progn
     (case cid
       (#x80000002
        (if (= (ram-read32 (+ p 12)) 0)
@@ -224,18 +308,22 @@
              (setf (aref s 0) 24 (aref s 1) 0 (aref s 2) #x80000001 (aref s 3) 0 (aref s 4) 0 (aref s 5) 1)
              (sifq-push 6))))
       (#x80000009
-       (let ((sid (ram-read32 (+ p 32))))
+       (let* ((sid (ram-read32 (+ p 32))) (srv (iop-server-of-sid sid)))
+         (declare (type (signed-byte 32) srv))
          (when (>= *kern-log* 1) (say 0 "sif: bind " (hex sid 8)))
-         (sif-rend p cid (logxor sid +rpc-xor+) +rpc-recv+)))
+         (cond ((>= srv 0) (sif-rend p cid (aref *srv-sd* srv) (aref *srv-buf* srv)))  ; a module's (iopsif.lisp)
+               ;; no module registered it and the HLE does not stand for it: none, and the EE's library binds
+               ;; again later
+               ((not (iop-hle-server-p sid)) (iop-bind-none sid) (sif-rend p cid 0 0))
+               (t (sif-rend p cid (logxor sid +rpc-xor+) +rpc-recv+)))))
       (#x8000000A
-       (let* ((sid (logxor (ram-read32 (+ p 52)) +rpc-xor+)) (fn (ram-read32 (+ p 32)))
-              (send (ram-read32 (+ p 36))) (recv (ram-read32 (+ p 40))) (recv-size (ram-read32 (+ p 44))))
-         (setq *iop-calls* (+ *iop-calls* 1))
-         (when (>= *kern-log* 2)
-           (say 0 "sif: call " (hex sid 8) " fn " (hex fn 4) " send " (udec send) " recv " (hex recv 8) " "
-                (udec recv-size)))
-         (when (= (iop-rpc sid fn *sif-data* send (if (= recv 0) 0 (ee-addr recv)) recv-size) 1)
-           (sif-rend p cid 0 0))))
+       (let ((srv (iop-server-of-sd (ram-read32 (+ p 52)))))
+         (declare (type (signed-byte 32) srv))
+         (if (>= srv 0)
+             (progn (setq *iop-calls* (+ *iop-calls* 1) *iop-last-sid* (aref *srv-sid* srv)
+                          *iop-last-fn* (ram-read32 (+ p 32)))
+                    (iop-call-lle p srv))
+             (sif-call-hle p cid))))
       (#x8000000C
        (let ((dst (ee-addr (ram-read32 (+ p 36)))) (src (ram-read32 (+ p 32))) (size (ram-read32 (+ p 40))))
          (guest-move dst (+ +iop-flat+ (logand src (- +iop-size+ 1))) size)
@@ -252,8 +340,8 @@
          (setf (aref s 0) 24 (aref s 1) 0 (aref s 2) #x80000001 (aref s 3) 0
                (aref s 4) (ram-read32 (+ p 16)) (aref s 5) (ram-read32 (+ p 20)))
          (sifq-push 6)))
-      ;; MSIFRPC (multi-threaded RPC, ps2sdk's iop/system/msifrpc [PS2SDK]), answered with
-      ;; #x80000018 packets as that module's server threads answer: a bind (#x80000019) with the
+      ;; MSIFRPC (multi-threaded RPC, ps2sdk's iop/system/msifrpc [PS2SDK]) while its module does not run,
+      ;; answered with #x80000018 packets as that module's server threads answer: a bind (#x80000019) with the
       ;; request's packet address and client, a server (its id xor #xACACACAC) and a receive
       ;; buffer, as if every server existed (the network modules' are not HLE: the games' network
       ;; libraries wait for them); a call (#x8000001A) at once, its answer's first word 0; an
@@ -273,7 +361,10 @@
          (sifq-push 16)))
       ((#x80000000 #x80000003) nil)
       (otherwise
-       (say 0 "sif: command " (hex cid 8) " not handled"))))
+       (say 0 "sif: command " (hex cid 8) " not handled")
+       (when (>= *kern-log* 2)
+         (say 0 "sif: its packet " (hex (ram-read32 p) 8) " " (hex (ram-read32 (+ p 4)) 8) " " (hex (ram-read32 (+ p 12)) 8)
+              " " (hex (ram-read32 (+ p 16)) 8) " " (hex (ram-read32 (+ p 20)) 8) " " (hex (ram-read32 (+ p 24)) 8))))))
   nil)
 
 ;;; ---- the RPC servers --------------------------------------------------------------------------
@@ -569,10 +660,11 @@
   (declare (type (unsigned-byte 32) sid fn args args-size ret ret-size))
   (cond
     ((= sid #x80000001) (iop-fileio fn args ret ret-size))
-    ((= sid #x80000003)                                    ; the IOP heap: 1 alloc(size), 2 free
-     (if (= fn 1)
-         (let ((p *iop-heap*)) (setq *iop-heap* (+ *iop-heap* (* 256 (ceiling (a32 0) 256)))) (r32 0 p))
-         (r32 0 0))
+    ((= sid #x80000003)                                    ; the IOP heap: 1 alloc(size), 2 free(address),
+     (case fn                                              ; sysmem's blocks (iopk.lisp)
+       (1 (r32 0 (iop-alloc 0 (a32 0) 0)))
+       (2 (r32 0 (iop-free (a32 0))))
+       (t (r32 0 0)))
      1)
     ((= sid #x80000006)                                    ; LOADFILE: 0 load module (Play!'s Loadcore)
      (if (= fn #xFF)
@@ -582,9 +674,23 @@
          ;; Play!'s CLoadcore::Initialize answers "2020" or "2000" by game, else "....")
          (r32 0 (if (= *iop-loadfile-version* 0) #x30313732 (version-word *iop-loadfile-version*)))
          (progn
+           (when (= fn 6)                                  ; a module in IOP memory (SifExecModuleBuffer)
+             (setq *iop-modules* (+ *iop-modules* 1))
+             (let ((r (iop-loadfile-buffer args ret ret-size)))
+               (declare (type (signed-byte 32) r))
+               (cond ((= r 0) (return-from iop-rpc 0))
+                     ((< r 0) (r32 0 r) (r32 1 0) (return-from iop-rpc 1)))))
            (when (= fn 0)
              (setq *iop-modules* (+ *iop-modules* 1))
-             (when (>= *kern-log* 1) (say 0 "iop: load module " (text (+ args 8) (cstr-len (+ args 8) 252)))))
+             (unless (= *iop-last-module* 0)
+               (setq *iop-last-module-len* (cstr-len (+ args 8) 96))
+               (guest-move *iop-last-module* (+ args 8) *iop-last-module-len*))
+             (when (>= *kern-log* 1) (say 0 "iop: load module " (text (+ args 8) (cstr-len (+ args 8) 252))))
+             ;; a module of the game's own runs on the IOP; LOADFILE answers when its start returns
+             (let ((r (iop-loadfile-lle args ret ret-size)))
+               (declare (type (signed-byte 32) r))
+               (cond ((= r 0) (return-from iop-rpc 0))
+                     ((< r 0) (r32 0 r) (r32 1 0) (return-from iop-rpc 1)))))
            (r32 0 (+ 1 *iop-modules*)) (r32 1 0)))
      1)
     ((and (>= sid #x80000592) (<= sid #x8000059C)) (iop-cdvd sid fn args args-size ret ret-size))

@@ -292,7 +292,7 @@
         *video-base-cycle* 0 *dpcr* #x07654321 *dicr* 0)
   (dotimes (i ev-count) (setf (aref *ev-at* i) ev-never))
   (dotimes (i 7) (setf (aref *dma-done-at* i) ev-never (aref *dma-chcr* i) 0))
-  (dotimes (i 3) (setf (aref *rc-mode* i) #x400 (aref *rc-count* i) 0 (aref *rc-last* i) 0))
+  (rc-reset)
   (sched-recompute)
   (video-schedule)
   (cdrom-init)

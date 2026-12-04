@@ -1,0 +1,72 @@
+ok AllocSysMemory of #xFFFFFC00 (a -1 KB): none
+ok of 0: none; of 1: a block
+ok look_ctype_table: A, a, 7, space, tab, !, DEL, 200
+ok strtol: "  -0x1F" -> -31, 7 taken
+ok "--12" -> 12
+ok "123abc" base 10 -> 123, stops at a
+ok "ff" base 16 -> 255
+ok "o17" -> 15, "0b101" -> 5 whatever the base
+ok base 37 is 10: "19z" -> 19
+ok strtok("val1, val2,   val3,val4", ", ") then on: val1, val2, val3, val4, none
+ok no delimiter string: the whole string, then none, none
+ok GetSystemTimeLow at #x123456789: #x23456789
+ok sceSetSliceDMA(11, addr, 16, 4, to the device): 1
+ok MADR, BCR, CHCR
+ok to memory: CHCR #x40000200
+iop: DMA channel 8 started: no device takes it yet, it stays started (said once)
+ok sceStartDMA (channel 8, DEV9, no device here): CHCR's bit 24
+ok the OTC (6) has no slice: 0
+ok priority 5 and enabled: DPCR2's nibble 4
+ok disabled
+ok the CPU's priority: DPCR bits 28-30
+ok CreateFpl, then three blocks in order and none
+ok FreeFpl of the middle one: 0, then it comes again
+ok FreeFpl outside the pool: KE_ILLEGAL_MEMBLOCK
+ok DeleteFpl, then the id unknown
+ok CreateFpl of 0-byte blocks: KE_ILLEGAL_MEMSIZE
+ok ReferModuleStatus(1): its name, version, flags 1 (loaded), id
+ok text 8, data 4, bss 20 (.iopmod's)
+ok ReferModuleStatus of no module: KE_UNKNOWN_MODULE
+ok GetModuleIdListByName(testM): one, id 1
+ok GetModuleIdList(room 1): 1 written, the newest (3), 3 there, the next word untouched
+ok room 4, no count: 3, 2, 1
+ok testN gone: 3, 1, 2 there
+ok GetModuleIdListByName(testM): 3, then 1
+ok SearchModuleByName: testM the highest id, 3; testN gone and testQ none: KE_UNKNOWN_MODULE
+ok SecrAuthCard: 1
+ok AllocHardTimer(sysclock, 32, 1): counter 4
+ok 32 bits, prescale 256, with 4 taken: none (3 has no prescale)
+ok 32 bits, prescale 1: counter 3, then none
+ok 16 bits: counter 2
+ok 16 bits on the pixel clock: counter 0
+ok 16 bits on the hblanks: counter 1
+ok SetupHardTimer of an unknown id: KE_ILLEGAL_TIMERID
+ok SetupHardTimer with prescale 3: -153
+ok Setup, SetTimerHandler(1000), Start: 0 0 0
+ok counter 4's MODE: zero return, the target's interrupt, repeat; TARGET 1000; line 15 on
+ok a module's RegisterIntrHandler on line 15: timrman's (KE_FOUND_HANDLER)
+ok SetTimerHandler while it runs: -156
+ok not yet at 900 cycles
+ok at its target (1000): run once, with its argument
+ok its result, 500, the next target
+ok again about 500 later; its 0 stopped it
+ok StopHardTimer of a stopped one: -156
+ok FreeHardTimer, then the id unknown
+ok then counter 4 is taken again
+ok sceCdSearchFile: found, its size
+ok sceCdCallback: the old one, 0
+ok sceCdRead(lsn, 2, buf): 1
+ok its bytes: 0 1 2 3 ... 255 0
+ok the callback ran with 1, in the interrupt
+ok a module's RegisterIntrHandler on line 2: cdvdman's
+ok disk type, ready, sync, status
+ok ioman open: a descriptor
+ok lseek to 2047, read 4: across the sector
+ok close
+iop: ioman's open of host:x: no device of that name is reached through ioman here: it answers -19 (said once, counted)
+ok open on a device ioman does not reach: -19
+ok the thread waits for VBLANK
+ok three VBLANK starts, three wakes
+ok VBLANK end wakes no one waiting for the start
+ok RegisterIntrHandler on line 0: the kernel's (KE_FOUND_HANDLER)
+[exit 0]

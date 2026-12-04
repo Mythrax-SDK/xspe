@@ -2,7 +2,7 @@
 ;;;; SPDX-License-Identifier: GPL-3.0-or-later
 
 (defpackage :sys.ps1
-  (:use :cl :core :lib :isa.mips :isa.psxgpu)
+  (:use :cl :core :lib :isa.mips :isa.psxgpu :dev.rcnt)
   (:export
     ;; the machine (bus.lisp, sched.lisp)
     #:*cpu* #:*gpu* #:*now* #:*frames* #:*vblanks* #:*insns* #:ps1-reset #:ps1-run
