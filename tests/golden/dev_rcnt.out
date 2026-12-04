@@ -1,0 +1,29 @@
+ok a count a cycle: 1000
+ok 1 in 8: 1 after 10 cycles, 2 kept for later
+ok 2 after 16
+ok 375 in 1024
+ok to the target: 100
+ok reached at 100: its interrupt, MODE.11
+ok the read cleared MODE.11
+ok TARGET + 1 a period: the next 101 on
+ok 1 after: count 0, then 100 on again
+ok one shot: its interrupt once
+ok MODE.10 still set; no event
+ok a TARGET write: still none
+ok a MODE write: 50 on
+ok toggle: raised, not, raised
+ok 16 to the wrap
+ok at FFFF already flagged, at the wrap not again; count 0
+ok target 5 from FFF0: 21 on, reached
+ok zero return: reached after the wrap, 3 past it: 2, then 3 on
+ok 1, 2, 3 (the target), then 0
+ok at 100, then a turn (65536) later, then another
+ok at FFFF: the target's flag, not the top's; then 0
+ok MODE keeps its counter's bits: #x63FF and MODE.10
+ok 32 bits: 2 to the wrap, its interrupt there
+ok no gate signal, mode 0: stopped
+ok mode 3: stopped
+ok mode 1: it runs
+ok no gate signal, mode 1: the vblank does not restart it
+ok gated by the vblank, mode 1: it restarts there; mode 0 not
+[exit 0]

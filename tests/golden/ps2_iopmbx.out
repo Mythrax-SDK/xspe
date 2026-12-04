@@ -1,0 +1,32 @@
+ok the module loads
+ok in arrival order: attr 0, option #x55, no waiter, 3 messages, the top m1
+ok their payloads from the top: 1, 2, 3, then m1 again
+ok by priority (attribute 4): the top n3, payloads 3, 2, 1; a fourth of priority 2 after the one there
+ok a message sent into an empty box points at itself
+ok R waits: one waiting thread, no message
+ok the send gives R #xBEEF at once: 0, R logged before the start
+ok after it: no waiter, no message
+ok three receivers waiting
+ok messages 1, 2, 3 to receivers 1, 2, 3 in arrival order, to 3, 2, 1 by priority
+ok PollMbx: KE_MBOX_NOMSG, then 0 and q1; one message left, q2
+ok unknown boxes: KE_UNKNOWN_MBXID for send, receive, poll and status
+ok attribute 2: KE_ILLEGAL_ATTR; iSendMbx from a thread: KE_ILLEGAL_CONTEXT
+ok DeleteMbx: 0, X gets KE_WAIT_DELETE and runs first; the box gone
+ok the start delays, V waits, Q spins
+ok in the handler: SendMbx and ReferMbxStatus KE_ILLEGAL_CONTEXT, iSendMbx 0, then no waiter
+ok V got h1 after the handler, Q went on (its s0 kept), then the start's delay ended
+ok the start returned 0
+iop: running 0, idle 1, in an interrupt 0, I_STAT 00000000 I_MASK 00010A0D DICR 00800000 DICR2 000C0400
+iop: thread 2 status 16 prio 7 wait 0 id 0 pc 0001062C ra 0001062C last call library 19 function 8
+iop: thread 3 status 16 prio 7 wait 0 id 0 pc 00010694 ra 00010694 last call library 19 function 8
+iop: thread 4 status 16 prio 6 wait 0 id 0 pc 00010694 ra 00010694 last call library 19 function 8
+iop: thread 5 status 16 prio 5 wait 0 id 0 pc 00010694 ra 00010694 last call library 19 function 8
+iop: thread 6 status 16 prio 7 wait 0 id 0 pc 00010694 ra 00010694 last call library 19 function 8
+iop: thread 7 status 16 prio 6 wait 0 id 0 pc 00010694 ra 00010694 last call library 19 function 8
+iop: thread 8 status 16 prio 5 wait 0 id 0 pc 00010694 ra 00010694 last call library 19 function 8
+iop: thread 9 status 16 prio 7 wait 0 id 0 pc 000106F0 ra 000106F0 last call library 19 function 8
+iop: thread 10 status 16 prio 6 wait 0 id 0 pc 00010734 ra 00010734 last call library 19 function 8
+iop: thread 11 status 16 prio 30 wait 0 id 0 pc 00010770 ra 00001008 last call library 0 function 0
+iop: message box 9's ring does not come back to its newest message 00010A5C in its 1 messages: the IOP stops
+ok a send into that ring: the IOP stops
+[exit 0]

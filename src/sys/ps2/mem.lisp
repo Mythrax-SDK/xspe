@@ -90,35 +90,53 @@
 
 ;;; ---- the bus (src/isa/mips/state.lisp, "A machine's bus") -------------------------------------
 
+;; 1 while the IOP's R3000A runs (iopcpu.lisp): the bus is then its memory map
+(declaim (type (unsigned-byte 8) *iop-bus*))
+(defparameter *iop-bus* 0)
+
 (defmacro define-ee-bus (n)
   (let ((read (intern (format nil "MIPS-BUS-READ~D" n) :isa.mips))
         (write (intern (format nil "MIPS-BUS-WRITE~D" n) :isa.mips)))
     `(progn
        (defun ,read (va)
          (declare (type (unsigned-byte 32) va))
-         ,@(when (= n 32)
-             ;; a fetch after the EE's VCALLMS: VU0's program runs first (vu.lisp)
-             '((when (logbitp 0 (aref (mips-cop2c *ee*) 29)) (vu0-callms-pending))))
-         (if (< va +ram-size+)
-             ,(if (= n 8) '(mem-read 8 va) `(bswap ,n (mem-read ,n va)))
-             (let ((m (ee-map va)))
-               (if (< m #x100000000)
-                   ,(if (= n 8) '(mem-read 8 m) `(bswap ,n (mem-read ,n m)))
-                   (ee-device-read m ,n)))))
+         ,@(if (<= n 32)
+               `((if (= *iop-bus* 1)
+                     (iop-bus-read ,n va)
+                     (progn
+                       ,@(when (= n 32)
+                           ;; a fetch after the EE's VCALLMS: VU0's program runs first (vu.lisp)
+                           '((when (logbitp 0 (aref (mips-cop2c *ee*) 29)) (vu0-callms-pending))))
+                       (ee-bus-read ,n va))))
+               `((ee-bus-read ,n va))))
        ;; SB and SH give the data lines (src/isa/mips/bus.lisp): the value is
-       ;; the byte or halfword of the access's lanes (little-endian)
+       ;; the byte or halfword of the access's lanes (little-endian), for the
+       ;; EE's map as for the IOP's
        (defun ,write (va ,(if (< n 32) 'lines 'v))
          (declare (type (unsigned-byte 32) va) (type (unsigned-byte ,(max n 32)) ,(if (< n 32) 'lines 'v)))
-         ,(let ((body `(if (< va +ram-size+)
-                           ,(if (= n 8) '(mem-write 8 va v) `(mem-write ,n va (bswap ,n v)))
-                           (let ((m (ee-map va)))
-                             (if (< m #x100000000)
-                                 ,(if (= n 8) '(mem-write 8 m v) `(mem-write ,n m (bswap ,n v)))
-                                 (ee-device-write m ,n v))))))
+         ,(let ((body (if (<= n 32)
+                          `(if (= *iop-bus* 1) (iop-bus-write ,n va v) (ee-bus-write ,n va v))
+                          `(ee-bus-write ,n va v))))
             (if (< n 32)
                 `(let ((v (ldb (byte ,n (* 8 (logand va ,(- 4 (/ n 8))))) lines))) ,body)
                 body))
          nil))))
+
+(defmacro ee-bus-read (n va)
+  `(if (< ,va +ram-size+)
+       ,(if (= n 8) `(mem-read 8 ,va) `(bswap ,n (mem-read ,n ,va)))
+       (let ((m (ee-map ,va)))
+         (if (< m #x100000000)
+             ,(if (= n 8) '(mem-read 8 m) `(bswap ,n (mem-read ,n m)))
+             (ee-device-read m ,n)))))
+
+(defmacro ee-bus-write (n va v)
+  `(if (< ,va +ram-size+)
+       ,(if (= n 8) `(mem-write 8 ,va ,v) `(mem-write ,n ,va (bswap ,n ,v)))
+       (let ((m (ee-map ,va)))
+         (if (< m #x100000000)
+             ,(if (= n 8) `(mem-write 8 m ,v) `(mem-write ,n m (bswap ,n ,v)))
+             (ee-device-write m ,n ,v)))))
 
 (define-ee-bus 8)
 (define-ee-bus 16)

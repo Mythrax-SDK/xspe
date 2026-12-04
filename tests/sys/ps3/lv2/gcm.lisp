@@ -157,4 +157,28 @@
 (check "flip immediate, bad id" (list (gcm "cellGcmSetFlipImmediate" 8) (rsx-flips *gcm-rsx*))
        (list cell_gcm_error_failure 4))
 
+;;; a handler's call ends with its thread. The game creates a thread right after: it takes
+;;; the slot the handler left (the lowest free one). The next owed call starts all the same,
+;;; where the platform once took the new thread in that slot for the handler still running
+;;; and started no handler again (host threads: the game's create comes before the
+;;; platform's next look)
+(plat-reset)
+(gcm "cellGcmSetFlip" (ctx) 0)
+(plat-handlers)
+(defparameter *first-handler* *plat-handler*)
+(check "a handler call runs" (list (< *first-handler* ppu-thread-max) (aref *thr-entry* *first-handler*))
+       (list t #x12340))
+(gcm "cellGcmSetFlip" (ctx) 0)
+(plat-handlers)
+(check "the next call waits for it" *plat-handler* *first-handler*)
+(thread-exit *first-handler* 0)
+(let ((param (+ *m* #x900)) (id (+ *m* #x910)))
+  (mem-write 32 param #x77770) (mem-write 32 (+ param 4) 0)
+  (check "the game creates a thread" (list (sc *cpu* 52 id param 0 0 1000 #x4000 0 0) (mem-read 64 id))
+         (list cell_ok (ppu-thread-id *first-handler*))))
+(plat-handlers)
+(check "the next call runs beside it" (list (/= *plat-handler* *first-handler*) (< *plat-handler* ppu-thread-max)
+                                            (aref *thr-entry* (min *plat-handler* (- ppu-thread-max 1))))
+       (list t t #x12340))
+
 (format t "gcm: ~D commands, ~D flips~%" (rsx-commands *gcm-rsx*) (rsx-flips *gcm-rsx*))

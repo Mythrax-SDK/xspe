@@ -30,6 +30,8 @@ if(present_rsx)
     xspe_eval_test(present_textrace ${present_lisp_pinned} ${present_t}/texgpu.lisp ${present_t}/textrace.lisp)
     # a masked colour clear: a draw with a colour write mask (clearmask.lisp)
     xspe_eval_test(present_cleartrace ${present_lisp_pinned} ${present_t}/clearmask.lisp ${present_t}/clearmasktrace.lisp)
+    # a texture whose format has no Vulkan format: drawn without it, counted, said once (notexformat.lisp)
+    xspe_eval_test(present_notexformat ${present_lisp_pinned} ${present_t}/notexformat.lisp)
     # a depth format of the spec's "one of", the device's picked at open (depthpick.lisp)
     xspe_eval_test(present_depthpick ${present_lisp_pinned} ${present_t}/depthpick.lisp)
     # the pipeline cache: retired pipelines destroyed when the next frame begins
@@ -51,6 +53,14 @@ if(XSPE_VULKAN_INCLUDE AND XSPE_VULKAN_LIB AND present_rsx)
             "-DINPUT=${present_lisp_pinned};${present_t}/texgpu.lisp" -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/golden/present_texgpu.out
             -DOUT=${CMAKE_CURRENT_BINARY_DIR}/texgpu -P ${present_t}/gpu.cmake)
     set_tests_properties(present_texgpu PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: " RUN_SERIAL TRUE)
+    # the DXT formats with random interpolated blocks: the CPU decode under the pinned spec limits (texbc.lisp)
+    add_test(NAME present_texbc
+        COMMAND ${CMAKE_COMMAND} -DCTIL=$<TARGET_FILE:ctil> -DPREFIX=${XSPE_PREFIX} ${XSPE_VK_PINNED_CC_ARG}
+            -DRT=${PROJECT_SOURCE_DIR}/tools/ctil/resolute -DVKINC=${XSPE_VULKAN_INCLUDE} -DVKLIB=${XSPE_VULKAN_LIB}
+            "-DINPUT=${present_lisp_pinned};${present_t}/texbc.lisp;${present_t}/texgpu.lisp"
+            -DEXPECTED=${PROJECT_SOURCE_DIR}/tests/golden/present_texbc.out
+            -DOUT=${CMAKE_CURRENT_BINARY_DIR}/texbc -P ${present_t}/gpu.cmake)
+    set_tests_properties(present_texbc PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP: " RUN_SERIAL TRUE)
     # the masked clear's pixels: the channels it masks keep the first clear's (clearmask.lisp)
     add_test(NAME present_cleargpu
         COMMAND ${CMAKE_COMMAND} -DCTIL=$<TARGET_FILE:ctil> -DPREFIX=${XSPE_PREFIX} ${XSPE_VK_PINNED_CC_ARG}

@@ -1,0 +1,5 @@
+ok stopped at the exit
+ok the loop saw three VBLANK starts
+ok the handler ran for each
+ok three VBLANKs
+ok nothing todo or unknown

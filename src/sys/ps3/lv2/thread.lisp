@@ -237,9 +237,18 @@
 
 ;;; ---- life and death ---------------------------------------------------------------------------
 
+;; the slot of the running handler thread (plat.lisp), PPU-THREAD-MAX for none
+(declaim (type (unsigned-byte 32) *plat-handler*))
+(defparameter *plat-handler* 64)
+
 (defun thread-release (slot)
-  "forget the exited thread SLOT: its stack goes back to the arena"
+  "forget the exited thread SLOT: its stack goes back to the arena. A
+   handler's call ends here, with its thread, and not when the platform
+   next sees the slot free: on host threads the game can create a thread
+   into the slot first, and the platform would wait for that one's end
+   before the next handler call"
   (declare (type (unsigned-byte 32) slot))
+  (when (= slot *plat-handler*) (setq *plat-handler* ppu-thread-max))
   (arena-free *stack-arena* (aref *thr-stack* slot))
   (setf (aref *thr-state* slot) thread-free
         (aref *thr-wait* slot) wait-none

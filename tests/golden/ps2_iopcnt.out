@@ -1,0 +1,46 @@
+ok timer 4 counts the system clock: 1000 in 1000 cycles
+ok a MODE write leaves MODE.10 set
+ok MODE.13-14 = 3: 1/256, 10 in 2560 cycles
+ok still 10 at 2815
+ok 11 at 2816
+ok MODE.13-14 = 2: 1/16
+ok timer 2, MODE.9: 1/8
+ok timer 2's MODE.8: the system clock still
+ok timer 0, MODE.8: the pixel clock, 375 in 1024 cycles
+ok timer 3, MODE.8: the hblanks, none in 2342 cycles
+ok one at 2343 (878592/375 = 2342.9)
+ok timer 1, MODE.8: 374 hblanks in 878591 cycles
+ok 375 in 878592
+ok a COUNT write sets it; 16 bits: FFFF after 15
+ok its event: 100 cycles on
+ok not at 99
+ok at 100: line 16 and MODE.11
+ok the read cleared MODE.11
+ok the next 101 cycles on: TARGET + 1 a period
+ok the count restarted at 0
+ok and again at 100
+ok one shot: raised, MODE.10 still set (a pulse)
+ok no event after it
+ok nothing in 500 cycles
+ok a TARGET write does not rearm it
+ok a MODE write does: the target 100 on, from 0
+ok LEVL: the first raises
+ok the second does not
+ok the third does
+ok its event at the wrap: 16 counts on
+ok at the wrap: line 6, MODE.12, the count 0
+ok not raised again
+ok the next a turn on
+ok target 5 from FFF0: 16 + 5 on
+ok reached there
+ok with zero return too: reached after the wrap, 3 counts past it: 2
+ok then the target 3 counts on
+ok counter 2, gate on in mode 0: stopped
+ok in mode 1: free
+ok counter 1, gate on in mode 1: 50
+ok restarted at 0 at the vblank: 7
+ok counter 0 (the hblank's) runs on at the vblank
+ok timer 4 past FFFFFFFF: line 15
+delay of 100 us on counter 5: 3692 cycles
+ok DelayThread(100): 3686 cycles (100 * 36864 / 1000) and the wake's few
+[exit 0]

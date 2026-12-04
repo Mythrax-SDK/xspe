@@ -12,6 +12,8 @@ set(XSPE_MACHINE_MODES hle)
 # switches: interpreted, the CPU's accesses through the memory map
 set(XSPE_MACHINE_INTERP ON)
 set(XSPE_MIPS_BUS ON)
+# the root counters, a bank of the shared description (src/dev/rcnt)
+set(XSPE_MACHINE_BASE dev/rcnt)
 set(XSPE_MACHINE_AREAS sys/ps1/bios)
 set(XSPE_MACHINE_HLE_AREAS sys/ps1/bios)
 # the binary only: the picture shown through the presenter, the entry

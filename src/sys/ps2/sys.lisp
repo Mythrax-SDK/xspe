@@ -35,6 +35,34 @@
 (defparameter *custom-pc* (make-array 16 :element-type '(unsigned-byte 32) :initial-element 0))
 (defparameter *custom-depth* 0)
 
+;; DECI2, the development kit's channel to a host debugger: Deci2Call's functions (ps2sdk deci2.h, deci2.c
+;; [PS2SDK]) 1 open, 2 close, 3 reqsend, 4 poll, -5 exrecv, -6 exsend, -7 exreqsend, -8 exlock, -9 exunlock,
+;; 16 kputs. A console has no host at the other end: a socket opens, and sending is refused with
+;; DECI2_ERR_NOROUTE (-10), which libkernel's DECI2 output takes as a failed write (it waited for the send's
+;; completion before); kputs's string goes to the run's log (--log 1), as KPUTCHAR's.
+(defconstant +deci2-noroute+ -10)
+(declaim (type (unsigned-byte 32) *deci2-sockets* *deci2-said*))
+(defparameter *deci2-sockets* 0)        ; sockets opened: the next one's number
+(defparameter *deci2-said* 0)           ; 1: a refused send was said (--log 1)
+
+(defun deci2-call (fn args)
+  "Deci2Call(FN, ARGS), ARGS the EE address of its arguments -> its result"
+  (declare (type (unsigned-byte 32) fn args))
+  (case fn
+    (1 (setq *deci2-sockets* (+ *deci2-sockets* 1)) *deci2-sockets*)
+    ((2 4 #xFFFFFFF8 #xFFFFFFF7) 0)
+    ((3 #xFFFFFFFB #xFFFFFFFA #xFFFFFFF9)
+     (when (and (= *deci2-said* 0) (>= *kern-log* 1))
+       (setq *deci2-said* 1)
+       (say 0 "kern: a DECI2 send: no host to take it, refused with -10 (said once)"))
+     +deci2-noroute+)
+    (16 (let ((s (ee-addr (peek32 args))))
+          (unless (= s 0) (say 1 "tty: " (text s (cstr-len s 1024)))))
+        0)
+    (t (setq *kern-unknown* (+ *kern-unknown* 1))
+       (say 0 "kern: Deci2Call function " (dec (sext 32 fn)) " has no HLE: it answers -1")
+       -1)))
+
 (defun say-syscall (n)
   (declare (type (signed-byte 32) n))
   (when (>= *kern-log* 2)
@@ -119,6 +147,7 @@
     (declare (type (signed-byte 64) r) (type (unsigned-byte 1) set))
     (setf (mips-exc *ee*) 0)
     (setq *kern-syscalls* (wrap 32 (+ *kern-syscalls* 1)))
+    (when (and (/= *cur* 0) (= *in-irq* 0) (/= n -4096) (/= n -4097)) (setf (aref *thr-last-sc* *cur*) (wrap 32 n)))
     (say-syscall n)
     (when (= n -4096)                   ; the interrupt stub: a handler returned
       (irq-return)
@@ -308,10 +337,11 @@
                 (let ((x (+ p (* 16 i))))
                   (sif-dma (peek32 x) (peek32 (+ x 4)) (peek32 (+ x 8)) (peek32 (+ x 12)))))
               (setq r 1)))
-      (#x78 (when (< n 0) (sif-packet-processed)) (setq r 0))                   ; SifSetDChain
+      (#x78 (sif-packet-processed) (setq r 0))                                  ; SifSetDChain, iSifSetDChain
       (#x79 (sif-set-reg (arg 0) (arg 1)) (setq r 0))                            ; SifSetReg
       (#x7A (setq r (sif-get-reg (arg 0))))                                      ; SifGetReg
-      ((#x7B #x7C #x7D) (setq r 0))                                              ; ExecOSD, Deci2Call, PSMode
+      ((#x7B #x7D) (setq r 0))                                                   ; ExecOSD, PSMode
+      (#x7C (setq r (deci2-call (arg 0) (arg 1))))                               ; Deci2Call
       (#x7E (setq r 0))                                                          ; MachineType
       (#x7F (setq r +ram-size+))                                                 ; GetMemorySize
       (otherwise
@@ -336,4 +366,13 @@
   (setf (aref (mips-cop0 *ee*) 12) #x70030C01)
   (setf (aref (mips-gpr *ee*) 28) gp (aref (mips-gpr *ee*) 29) (- +ram-size+ #x100))
   (isa.mips:mips-reset *ee* entry)
+  ;; the DMAC enabled (D_CTRL's DMAE): the console's kernel and browser use DMA before a game starts, and
+  ;; games start channels without writing D_CTRL
+  (setf (d-ctrl) 1)
+  (dmac-cpcond0)
+  (setq *iop-last-module* (stage-alloc 96) *iop-last-module-len* 0)
+  ;; the IOP: its kernel, nothing of the game's on it yet
+  (iop-cpu-reset)
+  (iop-kernel-reset)
+  (setq *iop-ee-mark* 0)
   nil)

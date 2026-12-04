@@ -1,0 +1,27 @@
+iop: a write to the register 1F90019A, not modelled: kept nowhere
+iop: a read of the register 1F900344, not modelled: it reads 0
+iop: a read of the register 1F801450, not modelled: it reads 0
+ok spinning, not stopped
+iop: syscall 00123 at 8002008C: the kernel here takes no call that way
+ok back to the kernel with 77
+ok RAM, through kseg1, through the mirror
+ok the scratchpad
+ok a register not modelled, and a write and a read of the SPU2's: counted
+ok the handler ran once with its argument
+ok interrupts taken, line 3 cleared
+ok the program's registers kept across the interrupt
+ok the syscall: noted, and after it
+ok SR: IEc and Im2 again after the exceptions
+ok the EE's bus back
+ok a load in the delay slot of the return: the loaded word
+ok I_CTRL: read once, then 0
+ok I_CTRL off: a pending line does not reach Cause.IP2
+ok I_CTRL on: it does
+iop: interrupt line 5 has no handler: acknowledged, nothing called (said once)
+ok a line with no handler: acknowledged, the mask kept, counted
+ok a handler returning 0: its line masked after it
+ok a handler returning 1: its line on again
+ok channel 11's MADR and BCR, DPCR2, channel 2's MADR: kept
+iop: DMA channel 8 started: no device takes it yet, it stays started (said once)
+ok channel 8 (DEV9) started with no device to take it: it stays started, said
+[exit 0]

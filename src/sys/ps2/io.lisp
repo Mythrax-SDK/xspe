@@ -46,9 +46,29 @@
 
 (defmacro io-reg (p) `(aref *io* (ldb (byte 14 2) ,p)))
 
+;; INTC's interrupt (INT0) and a program polling I_STAT. A program may poll I_STAT for a line whose handler
+;; is installed and enabled (libgraph's sceGsSyncV without a callback waits so for VBLANK start, interrupts
+;; on), and the kernel's handler clears the line's bit. On the console the loop spends its time in the
+;; uncached read of I_STAT: the line rises while the read is on the bus, the read returns it set, and the
+;; core takes the interrupt once the load is done, so the handler runs and the loop then sees the bit. Here
+;; time moves between instructions, so the core takes INT0 after the first instruction that reads I_STAT
+;; with the line set and enabled, or +INTC-LATENCY+ cycles after the line rose, whichever comes first (the
+;; EE single-steps meanwhile, run.lisp): a polling loop of up to 32 instructions sees every rise. PCSX2's
+;; R5900.cpp too takes INT0 later, 4 cycles after, at the end of the running block. The DMAC's INT1 is
+;; taken at once.
+(defconstant +intc-latency+ 64)
+(declaim (type (unsigned-byte 64) *intc-due*))
+(defparameter *intc-due* 0)             ; the cycle from which INT0 is taken (kern.lisp's KERN-INTERRUPTS)
+
+(defun intc-waiting-p ()
+  "is an enabled INTC line set whose interrupt is not due yet"
+  (and (/= (logand *intc-stat* *intc-mask*) 0) (> *intc-due* *ee-cycles*)))
+
 (defun intc-raise (line)
-  "INTC line LINE is asserted: its I_STAT bit"
+  "INTC line LINE is asserted: its I_STAT bit; when it rises, INT0 waits (+INTC-LATENCY+)"
   (declare (type (unsigned-byte 8) line))
+  (unless (logbitp line *intc-stat*)
+    (setq *intc-due* (+ *ee-cycles* +intc-latency+)))
   (setq *intc-stat* (logior *intc-stat* (ash 1 line)))
   nil)
 
@@ -157,7 +177,10 @@
 
 ;;; ---- reads and writes ------------------------------------------------------------------------
 
-(defconstant +sif-smflg+ #x60000)          ; SIF_STAT_CMDINIT | SIF_STAT_BOOTEND (Play!'s SIF reset value)
+;; SMFLAG once the IOP is up: SIF_STAT_SIFINIT, which the IOP's sifman sets, CMDINIT, which its sifcmd sets
+;; and the EE's sceSifInitCmd waits for, and BOOTEND ([PS2SDK] sifman.c, sifcmd.c; [PLAY]'s reset value has the
+;; last two). The EE's writes that clear them before an IOP reset are not kept: the IOP here is up again at once.
+(defconstant +sif-smflg+ #x70000)
 
 (defun io-read32 (p)
   "a 32-bit read of the EE register at physical P"
@@ -166,7 +189,9 @@
         ((= p #x10003020) (gif-stat))
         ((and (>= p #x10003800) (< p #x10004000)) (vif-reg-read p))
         ((and (>= p #x10008000) (< p #x1000E000)) (dmac-reg-read p))
-        ((= p #x1000F000) *intc-stat*)
+        ((= p #x1000F000)
+         (when (intc-waiting-p) (setq *intc-due* *ee-cycles*))   ; the read saw the line: INT0 follows it
+         *intc-stat*)
         ((= p #x1000F010) *intc-mask*)
         ((= p #x1000F230) +sif-smflg+)
         ((= p #x1000F520) (io-reg #x1000F590))
@@ -199,7 +224,7 @@
   (declare (type (unsigned-byte 32) p) (type (unsigned-byte 64) lo hi))
   (case (logand p #xFFFFF000)
     (#x10004000 (vif-fifo-qword 0 lo hi))
-    (#x10005000 (vif-fifo-qword 1 lo hi))
+    (#x10005000 (vif-fifo-qword 1 lo hi) (path3-unmasked))
     (#x10006000 (gif-path-qword 3 lo hi))
     (t (io-write32 p (ldb (byte 32 0) lo)) (io-write32 (+ p 4) (ldb (byte 32 32) lo))
        (io-write32 (+ p 8) (ldb (byte 32 0) hi)) (io-write32 (+ p 12) (ldb (byte 32 32) hi))))

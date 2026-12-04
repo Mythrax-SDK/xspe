@@ -1,0 +1,12 @@
+ok the module loads
+ok SetAlarm 0, its clock raised to the least wait and written back
+ok again: KE_FOUND_HANDLER; iSetAlarm, iCancelAlarm from a thread: KE_ILLEGAL_CONTEXT
+ok CancelAlarm of none: KE_NOTFOUND_HANDLER; B set and cancelled: 0, 0
+ok the handlers in time order, B never: ACCAI
+ok A's argument; iSetAlarm in it 0; its iCancelAlarm of itself KE_NOTFOUND_HANDLER
+ok A first 3686 on (a few cycles more: the call), then 5000 later, C's second 3686 after its first
+ok F and H set
+ok F saw E ready (2), H saw G waiting (4)
+ok the log goes on e, g, D; the start returned 0
+ok no alarm left
+[exit 0]

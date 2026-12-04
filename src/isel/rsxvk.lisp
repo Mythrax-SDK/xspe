@@ -26,7 +26,7 @@
     #:present-draw #:present-flip
     ;; textures (rsxvktx.lisp): the shader translation's interface
     #:present-texture-kind #:present-texture-control #:present-prepare-textures #:present-bind-textures
-    #:present-texture-view #:present-texture-sampler #:*texcache* #:tc-uploads #:tc-hits #:tc-rtt #:tc-full
+    #:present-texture-view #:present-texture-sampler #:*texcache* #:tc-uploads #:tc-hits #:tc-rtt #:tc-full #:tc-no-format #:tc-decoded
     ;; surfaces (rsxvksf.lisp)
     #:*present-write-back*
     ;; the translated programs (rsxvkpg.lisp)

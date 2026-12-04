@@ -1,0 +1,15 @@
+kern: a DECI2 send: no host to take it, refused with -10 (said once)
+tty: hello
+kern: Deci2Call function 99 has no HLE: it answers -1
+ok stopped at the exit
+ok open: a socket
+ok open again: another
+ok reqsend: no host, DECI2_ERR_NOROUTE
+ok poll: 0
+ok exsend: no host
+ok exreqsend: no host
+ok exlock: 0
+ok close: 0
+ok kputs: 0
+ok an unknown function: -1
+ok and counted

@@ -24,7 +24,7 @@ the BIOS is `SYS.PS1.BIOS`, the binary's entry `SYS.PS1.MAIN`.
 | `hosts.lisp` | the host interfaces it calls: pads, audio, the Vulkan device layer (declared again: the PS3's areas and the RSX presenter are not loaded) |
 | `sched.lisp` | the clock (CPU cycles), device events, video timing (lines, hblank, vblank), the interrupt controller, the run loop and the HLE trap range |
 | `disc.lisp` | disc images: CUE sheets and their BIN tracks, raw sectors, the ISO 9660 file system through `src/lib/iso.lisp` |
-| `rcnt.lisp` | the three root counters (timers) |
+| `rcnt.lisp` | the three root counters (timers): a bank of src/dev/rcnt, with the PS1's clocks, gates and IRQs |
 | `dma.lisp` | the DMA controller: seven channels, block and linked-list modes, OTC, DICR and IRQ3 |
 | `cdrom.lisp` | the CD-ROM controller: commands, responses, queued interrupts, reads, CD-DA play, XA-ADPCM routing |
 | `card.lisp` | memory cards: the SIO sequences (read, write, get ID), blank cards, their files (`--cards`) |

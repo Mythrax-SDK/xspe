@@ -128,10 +128,31 @@ cross-checks, with the label `oracle`:
 The autotests run the `kit` target ([run.md](run.md)), which `cmake --build
 build` builds with everything else.
 
+## Discs: Amberlith
+
+The disc paths (a CUE and its BIN, an ISO and its SYSTEM.CNF, a PS3 disc's `PS3_GAME`) are
+tested on Amberlith (scarletnx/amberlith), a test program whose releases carry it as each
+machine's disc: `tests/amberlith/release.cmake` pins one release, each image by its sha256.
+In that machine's build (label `amberlith`, `tests/amberlith/tests.cmake`), each test holds
+the image it is given to the pin (an image that differs is an error naming both sha256),
+boots it headless and deterministic, and compares Amberlith's report with its file in
+`tests/golden`, which names every case that did not pass:
+
+* `amberlith_ps1_disc` (`XSPE_TEST_AMBERLITH_PS1_CUE`, the release zip's `amberlith.cue`
+  unpacked beside its BIN): the run to its summary.
+* `amberlith_ps2_disc` (`XSPE_TEST_AMBERLITH_PS2_ISO`): the run to its summary.
+* `amberlith_ps3_disc` (`XSPE_TEST_AMBERLITH_PS3_ISO`): Amberlith's judge runs its references in
+  every mode, hours in the binary, so the run stops after a fixed count of instructions and the
+  cases reported by then are compared; its golden file names the last.
+  `amberlith_ps3_disc_full` runs it to its summary (`-DXSPE_TEST_AMBERLITH_PS3_FULL=ON`), with
+  the mode file `quick` under `--fs-root` (`dev_hdd0/game/AMBR00001/USRDIR/mode`).
+
+`amberlith_disc_check` checks the pin itself, in every build.
+
 ## Game runs
 
 A run of a real disc or ROM is not a test: the suite runs anywhere from the repository
-alone. Each is a build target, `gamerun_<name>`, registered when its image is given
+alone. The game runs stay for real games. Each is a build target, `gamerun_<name>`, registered when its image is given
 (`tests/input.cmake`), run with `cmake --build build --target gamerun_<name>`:
 
 * `gamerun_kit_disc`: the binary boots `XSPE_TEST_DISC` headless and deterministic for

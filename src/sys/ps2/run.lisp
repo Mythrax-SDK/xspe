@@ -9,8 +9,10 @@
 ;;;; the timers' compares and overflows (io.lisp) and the kernel's alarms.
 ;;;; The EE runs in slices that end at the next event, at a syscall or an
 ;;;; exception; between slices interrupts are taken (kern.lisp) and the
-;;;; IOP's queued answers delivered (iop.lisp). With no thread ready and no
-;;;; handler running, the clock jumps to the next event.
+;;;; IOP's queued answers delivered (iop.lisp); the IOP catches up to the
+;;;; EE's clock at an eighth of it (IOP-CATCH-UP). While an INTC line waits for
+;;;; its interrupt (io.lisp), a slice is one instruction. With no thread
+;;;; ready and no handler running, the clock jumps to the next event.
 
 (in-package :sys.ps2)
 
@@ -29,10 +31,13 @@
 (defparameter *run-stop* 0)               ; 0 running, 1 exit, 2 exception, 3 deadlock
 
 (defun next-event ()
-  (min *next-vblank* *next-vblank-end* (timers-next-event) (alarm-next-due)))
+  (min *next-vblank* *next-vblank-end* (timers-next-event) (alarm-next-due)
+       (if (intc-waiting-p) *intc-due* #xFFFFFFFFFFFFFFFF)))
 
 (defun vblank-start ()
   (intc-raise 2)
+  (when (= *iop-lle-on* 1) (iop-intc-raise 0))       ; the IOP's VBLANK start
+  (icnt-vblank)
   (gs-vsync *gsm*)
   (unless (= *vsync-flag* 0)
     (poke32 *vsync-flag* 1))
@@ -52,6 +57,7 @@
   (when (>= *ee-cycles* *next-vblank*) (vblank-start))
   (when (>= *ee-cycles* *next-vblank-end*)
     (intc-raise 3)
+    (when (= *iop-lle-on* 1) (iop-intc-raise 11))     ; the IOP's VBLANK end
     (setq *next-vblank-end* #xFFFFFFFFFFFFFFFF))
   (timers-update)
   (sif-deliver)
@@ -76,10 +82,14 @@
       (return *run-stop*))
     (run-events)
     (kern-interrupts)
+    (iop-catch-up)
     (if (or (/= *cur* 0) (= *in-irq* 1))
         (let* ((ev (min (next-event) until))
                (room (if (> ev *ee-cycles*) (floor (- ev *ee-cycles*) +ee-cpi+) 0))
-               (n (max 1 (min +slice+ room (if (= insns-limit 0) +slice+ (max 1 (- insns-limit *ee-insns*))))))
+               ;; one instruction at a time while INT0 waits: a read of I_STAT may bring it forward (io.lisp)
+               (n (if (intc-waiting-p)
+                      1
+                      (max 1 (min +slice+ room (if (= insns-limit 0) +slice+ (max 1 (- insns-limit *ee-insns*)))))))
                (ran (isa.mips::r5900-run *ee* #xFFFFFFFF n)))
           (setq *ee-insns* (+ *ee-insns* ran) *ee-cycles* (+ *ee-cycles* (* ran +ee-cpi+)))
           (let ((exc (mips-exc *ee*)))
@@ -89,7 +99,22 @@
                    (kern-syscall))
                   (t (say-exception) (setq *run-stop* 2)))))
         (let ((ev (next-event)))
-          (if (= ev #xFFFFFFFFFFFFFFFF)
+          (if (and (= ev #xFFFFFFFFFFFFFFFF) (= *iop-lle-on* 0))
               (progn (say 0 "run: deadlock: no thread is ready and no event will come")
                      (setq *run-stop* 3))
-              (setq *ee-cycles* (max *ee-cycles* (min ev until))))))))
+              ;; the EE idles: its clock goes on to its next event, or by a slice while the IOP has work
+              (setq *ee-cycles* (max *ee-cycles* (min ev until (if (and (= *iop-lle-on* 1) (= *iop-idle* 0))
+                                                                     (+ *ee-cycles* (* 8 +slice+))
+                                                                     #xFFFFFFFFFFFFFFFF)))))))))
+
+;; The IOP runs beside the EE at an eighth of its clock (36.864 MHz, [PS2TEK] "IOP"): before each slice of the
+;; EE, it catches up to the EE's clock. Until modules run on it (*IOP-LLE-ON*), only its clock moves.
+
+(defun iop-catch-up ()
+  (let ((n (floor (- *ee-cycles* *iop-ee-mark*) 8)))
+    (when (> n 0)
+      (setq *iop-ee-mark* (+ *iop-ee-mark* (* 8 n)))
+      (if (= *iop-lle-on* 1)
+          (iop-run (min n #xFFFFFFFF))
+          (setq *iop-cycles* (+ *iop-cycles* n)))))
+  nil)

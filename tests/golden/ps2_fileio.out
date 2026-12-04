@@ -1,0 +1,12 @@
+-- TEST END
+ok a write to descriptor 1: its 12 bytes printed above, 12 answered
+to stderr
+ok to descriptor 2: printed, 10
+ok nothing to write: 0
+ok tty: opens a descriptor of its own
+through tty:
+ok its write printed, 13
+ok its read gives nothing
+ok closed: then a write to it is EBADF
+ok a disc file takes no write: EIO
+[exit 0]

@@ -9,4 +9,4 @@ ok custom syscall: ra kept
 ok GetThreadId in main
 ok the thread exited: dormant
 ok nothing todo or unknown
-instructions 2315 syscalls 18 cycles 4630
+instructions 2347 syscalls 18 cycles 4694

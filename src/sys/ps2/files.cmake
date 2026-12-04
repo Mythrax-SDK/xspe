@@ -12,5 +12,14 @@ list(APPEND XSPE_LISP
     ${CMAKE_CURRENT_LIST_DIR}/sys.lisp
     ${CMAKE_CURRENT_LIST_DIR}/load.lisp
     ${CMAKE_CURRENT_LIST_DIR}/iop.lisp
+    ${CMAKE_CURRENT_LIST_DIR}/iopcpu.lisp
+    ${CMAKE_CURRENT_LIST_DIR}/iopcnt.lisp
+    ${CMAKE_CURRENT_LIST_DIR}/sio2.lisp
+    ${CMAKE_CURRENT_LIST_DIR}/ds2.lisp
+    ${CMAKE_CURRENT_LIST_DIR}/mcard.lisp
+    ${CMAKE_CURRENT_LIST_DIR}/iopk.lisp
+    ${CMAKE_CURRENT_LIST_DIR}/iopthr.lisp
+    ${CMAKE_CURRENT_LIST_DIR}/iopsif.lisp
+    ${CMAKE_CURRENT_LIST_DIR}/iopk2.lisp
     ${CMAKE_CURRENT_LIST_DIR}/present.lisp
     ${CMAKE_CURRENT_LIST_DIR}/run.lisp)

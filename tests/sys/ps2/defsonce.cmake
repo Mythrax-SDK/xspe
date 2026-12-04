@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Each name the PS2 machine's files define (defparameter, defvar, defconstant,
+# defun, defmacro) is defined once, unless a declaim notinline says it is
+# defined again on purpose (present.lisp's ps2-show): the EE's and the IOP's
+# kernels live in one package, and a second definition of a global replaces
+# the first for both. -DDIR=src/sys/ps2
+file(GLOB files "${DIR}/*.lisp")
+set(names "")
+set(all "")
+foreach(f ${files})
+    file(READ ${f} text)
+    string(APPEND all "${text}")
+    string(REGEX MATCHALL "\n\\((defparameter|defvar|defconstant|defun|defmacro) [^ \n()]+" defs "\n${text}")
+    foreach(d ${defs})
+        string(REGEX REPLACE "^\n\\([a-z]+ " "" n "${d}")
+        get_filename_component(base ${f} NAME)
+        list(APPEND names "${n}")
+        set(where_${n} "${where_${n}} ${base}")
+    endforeach()
+endforeach()
+list(LENGTH names count)
+set(twice "")
+foreach(n ${names})
+    list(FIND seen "${n}" at)
+    if(at GREATER -1)
+        string(FIND "${all}" "notinline ${n}" nl)
+        if(nl EQUAL -1)
+            list(APPEND twice "${n} (in${where_${n}})")
+        endif()
+    endif()
+    list(APPEND seen "${n}")
+endforeach()
+list(REMOVE_DUPLICATES twice)
+if(twice)
+    message(FATAL_ERROR "defined more than once, with no notinline saying so: ${twice}")
+endif()
+message(STATUS "${count} definitions, each once (or declared notinline)")
