@@ -19,4 +19,23 @@ if(XSPE_BUILD_XCC AND TARGET xcc)
         string(REPLACE "-" "_" cc_target_id ${target})
         xspe_cc_test(xcc_layout_${cc_target_id} "-t ${target} --tree" layout.c)
     endforeach()
+    # the lowering: a small program's words, a word a line; a program it
+    # refuses; and lower.c run by the C bitcode's interpreter for each target,
+    # from the image xcc writes at build time (the values are those a C
+    # compiler gives for the same file)
+    xspe_cc_test(xcc_bitcode --bitcode small.c)
+    xspe_cc_test(xcc_lower_refuse --bitcode nolower.c)
+    set(cc_images)
+    foreach(target x86_64-sysv aarch64-aapcs mipsel-o32 arm-aapcs)
+        string(REPLACE "-" "_" cc_target_id ${target})
+        set(cc_image ${CMAKE_CURRENT_BINARY_DIR}/xcc_run_${cc_target_id}.lisp)
+        add_custom_command(OUTPUT ${cc_image}
+            COMMAND xcc -t ${target} --lisp -o ${cc_image} ${cc_t}/lower.c
+            DEPENDS xcc ${cc_t}/lower.c
+            COMMENT "xcc: tests/xcc/lower.c as bitcode for ${target}"
+            VERBATIM)
+        list(APPEND cc_images ${cc_image})
+        xspe_eval_test(xcc_run_${cc_target_id} ${XSPE_CORE} ${XSPE_CBC} ${cc_image} ${cc_t}/lower.lisp)
+    endforeach()
+    add_custom_target(xcc_run_images ALL DEPENDS ${cc_images})
 endif()

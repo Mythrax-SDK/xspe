@@ -15,6 +15,7 @@ xcc --targets                    the targets it knows
 | --- | --- |
 | `pp.c` | The preprocessor and the lexer: macros, conditions, `#include` of the user's files, and built-in texts for the standard headers |
 | `parse.c` | The parser and the type checker: the tree, each expression with its C type, constants folded where C wants a constant |
+| `lower.c` | The tree to the bitcode of `src/isa/cbc`: words, then the data |
 | `util.c` | Memory, string buffers, interned names, and the targets |
 | `main.c` | The command line |
 
@@ -49,9 +50,40 @@ alignment and the sign of `char` of `x86_64-sysv` and `mipsel-o32` agree with
 GCC 15.2 for those targets on the same file. Those of `aarch64-aapcs` and
 `arm-aapcs` are from memory of their ABI documents *(unverified)*.
 
+## The lowering
+
+`xcc --bitcode FILE.c` prints the words, one a line, with its address and
+its mnemonic, then the data and the names that are not `static`.
+`xcc --lisp -o OUT FILE.c` writes the same words as a Lisp file for the
+tests of `src/isa/cbc`. `--base` gives the address of the first word
+(`0x10000`). The image is the code, then the data.
+
+The convention is `lower.c`'s. The ISA knows only `r254`.
+
+| Register | Use |
+| --- | --- |
+| `r0` to `r7` | The arguments. `r0` also holds the result. Each is zero-extended from the width of its C type. |
+| `r16` and up | The values of the expression that is worked out: the value at depth d is in r(16 + d). A call keeps the values below its depth in the frame. |
+| `r254` | The return address |
+| `r255` | The stack pointer. A frame is a multiple of 16 bytes: the return address, the kept values, then each parameter and local object. |
+
+Each object lives in the frame. No object stays in a register from one
+statement to the next: that assignment of registers is not done yet.
+
+A conversion is `zext` (to a narrower type) or `sext` (from a signed type to
+a wider one). A value of type `bool` is 0 or 1 in 8 bits.
+
+`lower.c` refuses, with a message that names the function and the reason:
+floating types, a struct or union as a value (assigned, passed or returned),
+bit-fields, a string literal with a prefix (`L""`), `goto` and labels, variable arguments, more than
+8 arguments, a designator in an initialiser, braces left out of a nested
+initialiser, an initialiser of a static object that is not an integer constant
+(so no address), a function or object that another unit defines, a frame
+above 32752 bytes, and a big-endian target.
+
 ## Not done
 
-- The lowering to the bitcode, and `src/isa/cbc` itself.
+- Objects in registers, and each item that the lowering refuses.
 - Inline assembly, which the bitcode will carry with its operands, and
   `tools/as`.
 - The layout of bit-fields is the System V x86-64 one for all targets.
