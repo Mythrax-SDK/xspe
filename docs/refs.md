@@ -1166,8 +1166,9 @@ code is never translated or copied. Cite the file and the commit.
   headers of each library's exports under `iop/system/*/include`,
   `iop/security/secrman/include/secrman.h` and
   `iop/cdvd/cdvdman/include/cdvdman.h`.
-- **[PS2AUTOTESTS]** ps2autotests, https://github.com/jpd002/ps2autotests,
-  commit `97469ffbed8631277b94e28d01dabd702aa97ef3` (2019-11-16), ISC. Test
+- **[PS2AUTOTESTS]** ps2autotests,
+  https://github.com/unknownbrackets/ps2autotests, commit
+  `97469ffbed8631277b94e28d01dabd702aa97ef3` (2019-11-16), ISC. Test
   programs for the PS2 and the output a console printed for each (their
   `.expected` files), read for what the console gives (src/isa/mips/ee.lisp's
   SA; fpu.lisp's control registers, adder, divider and multiply-add, each
