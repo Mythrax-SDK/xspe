@@ -18,7 +18,7 @@
     (dotimes (i (length *cc-image*))
       (cbc-store 64 (+ +cc-base+ (* 8 i)) (aref *cc-image* i)))
     (cbc-store 64 +stop+ #x3F00000000000000)
-    (dotimes (k 33)
+    (dotimes (k 37)
       (setf (aref (cbc-r cpu) 0) k
             (aref (cbc-r cpu) 254) +stop+
             (aref (cbc-r cpu) 255) +stack+

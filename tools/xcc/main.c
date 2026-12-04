@@ -8,6 +8,8 @@
  *   xcc [-t TARGET] [--base ADDRESS] --lisp [-o OUT] FILE.c
  *                                   the same words as a Lisp file for the
  *                                   tests of src/isa/cbc
+ *                                   --frame with either: each object in the
+ *                                   frame, none in a register
  *   xcc --targets                    the targets it knows
  */
 #include <stdlib.h>
@@ -143,6 +145,9 @@ lisp_name(struct sbuf *b, const char *s)
 	sb_putc(b, '+');
 }
 
+/* --frame: each object in the frame, none in a register */
+static int frame_only;
+
 static int
 code(struct cf_unit *u, const struct cc_target *tg, uint64_t base, int lisp,
     const char *to)
@@ -152,7 +157,7 @@ code(struct cf_unit *u, const struct cc_target *tg, uint64_t base, int lisp,
 	struct sbuf out = {0};
 	uint32_t i;
 
-	if (!cc_lower(u, tg, base, &img, lisp ? NULL : &out)) {
+	if (!cc_lower(u, tg, base, &img, lisp ? NULL : &out, !frame_only)) {
 		fprintf(stderr, "%s\n", sb_str(&u->err));
 		return 1;
 	}
@@ -198,7 +203,7 @@ static int
 usage(void)
 {
 	fprintf(stderr, "usage: xcc [-t TARGET] --tree FILE.c\n"
-	    "       xcc [-t TARGET] [--base ADDRESS] --bitcode|--lisp [-o OUT] FILE.c\n"
+	    "       xcc [-t TARGET] [--base ADDRESS] [--frame] --bitcode|--lisp [-o OUT] FILE.c\n"
 	    "       xcc --targets\n");
 	return 2;
 }
@@ -230,6 +235,8 @@ main(int argc, char **argv)
 			want_tree = 1;
 		} else if (strcmp(argv[a], "--bitcode") == 0) {
 			want_code = 1;
+		} else if (strcmp(argv[a], "--frame") == 0) {
+			frame_only = 1;
 		} else if (strcmp(argv[a], "--lisp") == 0) {
 			want_code = 2;
 		} else if (strcmp(argv[a], "-o") == 0 && a + 1 < argc) {

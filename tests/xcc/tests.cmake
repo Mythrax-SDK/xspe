@@ -37,5 +37,15 @@ if(XSPE_BUILD_XCC AND TARGET xcc)
         list(APPEND cc_images ${cc_image})
         xspe_eval_test(xcc_run_${cc_target_id} ${XSPE_CORE} ${XSPE_CBC} ${cc_image} ${cc_t}/lower.lisp)
     endforeach()
+    # the same program with each object in the frame (--frame): the lowering
+    # without the assignment of registers gives the same answers
+    set(cc_image ${CMAKE_CURRENT_BINARY_DIR}/xcc_run_frame.lisp)
+    add_custom_command(OUTPUT ${cc_image}
+        COMMAND xcc --frame --lisp -o ${cc_image} ${cc_t}/lower.c
+        DEPENDS xcc ${cc_t}/lower.c
+        COMMENT "xcc: tests/xcc/lower.c as bitcode, objects in the frame"
+        VERBATIM)
+    list(APPEND cc_images ${cc_image})
+    xspe_eval_test(xcc_run_frame ${XSPE_CORE} ${XSPE_CBC} ${cc_image} ${cc_t}/lower.lisp)
     add_custom_target(xcc_run_images ALL DEPENDS ${cc_images})
 endif()
