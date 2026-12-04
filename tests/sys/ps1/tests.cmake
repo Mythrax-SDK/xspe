@@ -12,6 +12,8 @@ if(XSPE_MACHINE STREQUAL "ps1")
     set(ps1_t ${CMAKE_CURRENT_LIST_DIR})
     set(ps1_lisp ${XSPE_CORE} ${XSPE_LIB} ${XSPE_MIPS} ${XSPE_PSXGPU} ${XSPE_PS1})
     xspe_eval_test(ps1_dev ${ps1_lisp} ${ps1_t}/dev.lisp)
+    # the CPU's instruction fetches through the memory map: the scratchpad, a port, nothing
+    xspe_eval_test(ps1_fetch ${ps1_lisp} ${ps1_t}/fetch.lisp)
 
     # the MDEC against xps1emu's mdec.c (random colour macroblocks; mdecdiff.c)
     if(EXISTS ${XSPE_XPS1EMU_DIR}/mdec.c)

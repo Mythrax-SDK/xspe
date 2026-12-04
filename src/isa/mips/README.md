@@ -64,7 +64,7 @@ See [docs/isa.md](../../../docs/isa.md) for the general recipe.
 | `exec.lisp` | per model `M-execute`, `M-decode`, `M-step`, `M-run` (and `M-execute-w` for the load delay); `mips-fetch`, `mips-reset` |
 | `enc.lisp` | per model `(M-enc/<name> field...)` (fields MSB first), `mips-emit32` |
 | `asm.lisp` | `(mips-assemble model program origin)`, `mips-load-program` |
-| `bus.lisp` | a machine's bus (`XSPE_MIPS_BUS`): `mips-bus-read8` ... `-write128`, notinline, the flat memory until the machine defines them again (below) |
+| `bus.lisp` | a machine's bus (`XSPE_MIPS_BUS`): `mips-bus-read8` ... `-write128` and `mips-bus-fetch32` (an instruction fetch, the 32-bit read by default), notinline, the flat memory until the machine defines them again (below) |
 
 ## A machine's bus
 

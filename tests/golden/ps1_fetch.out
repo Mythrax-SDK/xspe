@@ -1,0 +1,26 @@
+RAM 00002000h: Cause                                 00000000
+RAM 00002000h: back at the caller                    80001008
+scratchpad 1F800000h: the word reads back            03E00008
+scratchpad 1F800000h: Cause, ExcCode 6 (IBE)         00000018
+scratchpad 1F800000h: EPC                            1F800000
+scratchpad 1F800000h: BadVaddr kept                  12345678
+scratchpad 1F800000h: pc in the handler              80000084
+scratchpad 9F800000h: the word reads back            03E00008
+scratchpad 9F800000h: Cause, ExcCode 6 (IBE)         00000018
+scratchpad 9F800000h: EPC                            9F800000
+scratchpad 9F800000h: BadVaddr kept                  12345678
+scratchpad 9F800000h: pc in the handler              80000084
+scratchpad 1F8003F8h: the word reads back            03E00008
+scratchpad 1F8003F8h: Cause, ExcCode 6 (IBE)         00000018
+scratchpad 1F8003F8h: EPC                            1F8003F8
+scratchpad 1F8003F8h: BadVaddr kept                  12345678
+scratchpad 1F8003F8h: pc in the handler              80000084
+DMA0 BCR 1F801084h: the word reads back              03E00008
+DMA0 BCR 1F801084h: Cause                            00000000
+DMA0 BCR 1F801084h: back at the caller               80001008
+fetch at 00800000h: Cause, ExcCode 6 (IBE)           00000018
+fetch at 00800000h: EPC                              00800000
+load at 00800000h: Cause, ExcCode 7 (DBE)            0000001C
+load at 00800000h: EPC                               80001000
+0 wrong
+[exit 0]

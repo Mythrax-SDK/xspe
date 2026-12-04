@@ -24,6 +24,7 @@
     ;; a machine's bus (bus.lisp, XSPE_MIPS_BUS): defined again by the machine
     #:mips-bus-read8 #:mips-bus-read16 #:mips-bus-read32 #:mips-bus-read64 #:mips-bus-read128
     #:mips-bus-write8 #:mips-bus-write16 #:mips-bus-write32 #:mips-bus-write64 #:mips-bus-write128
+    #:mips-bus-fetch32
     ;; the R5900's (ee.lisp, cop0.lisp, fpu.lisp, vu0.lisp)
     #:mips-cpcond0 #:mips-cop0x #:mips-tlb #:mips-vacc
     #:r5900-exc-code #:r5900-take-exception #:r5900-take-level2

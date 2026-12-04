@@ -71,10 +71,15 @@
 
 (in-package :isa.mips)
 
+;; the fetch of a build with a machine's bus is the bus's own function
+;; (bus.lisp MIPS-BUS-FETCH32), else a 32-bit load of the flat memory
+(defmacro mips-fetch-word (addr)
+  (if *mips-bus* `(mips-bus-fetch32 ,addr) `(mips-load 32 ,addr)))
+
 (defun mips-fetch (addr)
-  "the instruction word at ADDR: 32 bits, little-endian"
+  "the instruction word at ADDR: 32 bits, in the models' byte order"
   (declare (type (unsigned-byte 32) addr))
-  (mips-load 32 addr))
+  (mips-fetch-word addr))
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (defun mips-sym (m suffix)

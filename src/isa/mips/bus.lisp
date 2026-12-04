@@ -15,6 +15,15 @@
 ;;;;   (mips-bus-write8 a lines) (mips-bus-write16 a lines)
 ;;;;   (mips-bus-write32 a v) .. (mips-bus-write128 a v)
 ;;;;
+;;;; and the fetch of an instruction (exec.lisp MIPS-FETCH) becomes
+;;;;
+;;;;   (mips-bus-fetch32 a)                           -> the instruction word
+;;;;
+;;;; which is the 32-bit read until the machine defines it again: a machine
+;;;; whose map answers a fetch and a load differently does (the PS1's
+;;;; scratchpad holds data but is not executable, and a fetch's bus error is
+;;;; IBE, not DBE; src/sys/ps1/bus.lisp).
+;;;;
 ;;;; A narrow store (SB, SH) gives its bus write the data lines as the CPU
 ;;;; drives them, not the byte or halfword alone (state.lisp
 ;;;; SET-MEM-LANES, [MIPSIV] SB's dataword): LINES is the 32-bit word on the
@@ -37,6 +46,7 @@
 
 (in-package :isa.mips)
 
+(declaim (notinline mips-bus-fetch32))
 (declaim (notinline mips-bus-read8 mips-bus-read16 mips-bus-read32 mips-bus-read64 mips-bus-read128
                     mips-bus-write8 mips-bus-write16 mips-bus-write32 mips-bus-write64 mips-bus-write128))
 
@@ -47,6 +57,9 @@
 (defun mips-bus-read32 (a) (declare (type u32 a)) (with-isa (mips) (mem-read 32 a (mips-order))))
 (defun mips-bus-read64 (a) (declare (type u32 a)) (with-isa (mips) (mem-read 64 a (mips-order))))
 (defun mips-bus-read128 (a) (declare (type u32 a)) (with-isa (mips) (mem-read 128 a (mips-order))))
+
+;; an instruction fetch: the 32-bit read, for a machine that does not tell them apart
+(defun mips-bus-fetch32 (a) (declare (type u32 a)) (mips-bus-read32 a))
 
 (defun mips-bus-write8 (a lines)
   (declare (type u32 a lines))

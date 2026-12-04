@@ -13,8 +13,14 @@
 ;;;;   1F80_2000h  expansion region 2 (the dev board's ports: writes ignored)
 ;;;;   1FC0_0000h  512 KiB BIOS ROM
 ;;;;
-;;;; Anything else is a bus error (DBE: "Bus error (data)"), as is the
-;;;; scratchpad through KSEG1. With SR.Isc (cache isolation, bit 16) stores
+;;;; Anything else is a bus error, as is the scratchpad through KSEG1: DBE
+;;;; ("Bus error on Data load/store") for a load or a store, IBE ("Bus error
+;;;; on Instruction fetch") for a fetch. The scratchpad "is NOT executable.
+;;;; Attempts to jump to this region will cause a bus error on the first
+;;;; instruction fetch" ("Memory Map", "Scratchpad"; a console's log of the
+;;;; cpu/code-in-io program of [PS1TESTS], testCodeInScratchpad, has that
+;;;; exception). A fetch from an I/O port gives what the port reads. With
+;;;; SR.Isc (cache isolation, bit 16) stores
 ;;;; reach the cache, not memory: they are dropped (the BIOS flushes the
 ;;;; instruction cache that way). Memory here is the core's flat guest
 ;;;; memory (src/core/mem.lisp) at the physical address: RAM at 0, the
@@ -45,6 +51,11 @@
 (defun bus-error ()
   "a bus error on a data access of the CPU"
   (setf (mips-exc *cpu*) +exc-dbe+)
+  0)
+
+(defun fetch-error ()
+  "a bus error on an instruction fetch of the CPU"
+  (setf (mips-exc *cpu*) +exc-ibe+)
   0)
 
 (defun gpu-stat-read ()
@@ -186,6 +197,19 @@
               ((and (>= p #x1FC00000) (< p #x1FC80000)) (ram-read32 p))
               ((and (>= p #x1F000000) (< p #x1F800000)) #xFFFFFFFF)
               (t (bus-error))))))
+
+;; an instruction fetch: the map of a 32-bit load without the scratchpad
+;; and without the cache control register, and its bus error is IBE
+(defun mips-bus-fetch32 (a)
+  (declare (type u32 a))
+  (if (>= a #xC0000000)
+      (fetch-error)                                       ; KSEG2 *(unverified)*: nothing there is known to be code
+      (let ((p (logand a #x1FFFFFFF)))
+        (cond ((< p #x800000) (ram-read32 (logand p #x1FFFFC)))
+              ((and (>= p #x1F801000) (< p #x1F803000)) (io-read32 p))
+              ((and (>= p #x1FC00000) (< p #x1FC80000)) (ram-read32 p))
+              ((and (>= p #x1F000000) (< p #x1F800000)) #xFFFFFFFF)
+              (t (fetch-error))))))
 
 (defun mips-bus-read16 (a)
   (declare (type u32 a))
