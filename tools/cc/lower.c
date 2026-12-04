@@ -76,6 +76,7 @@ static struct {
 	uint32_t *symoff;		/* a symbol's place: frame or data */
 	uint32_t *fnlab;		/* a function symbol's label */
 	uint32_t *caselab;		/* a case node's label */
+	uint32_t *stroff;		/* a string node's place in the data */
 	uint8_t *data;
 	uint32_t ndata, cdata;
 	/* the function being lowered */
@@ -379,6 +380,67 @@ data_alloc(uint32_t s)
 	return at;
 }
 
+static uint32_t
+data_room(uint32_t size, uint32_t al)
+{
+	uint32_t at = (L.ndata + al - 1) / al * al;
+
+	if (at + size > L.cdata) {
+		uint32_t old = L.cdata;
+
+		L.cdata = newcap(L.cdata, at + size);
+		L.data = xrealloc(L.data, L.cdata);
+		memset(L.data + old, 0, L.cdata - old);
+	}
+	L.ndata = at + size;
+	return at;
+}
+
+/* the bytes of the string literal n and their number, the final 0 with them */
+static const char *
+string(uint32_t n, uint32_t *len)
+{
+	static struct sbuf sb;
+
+	sb_clear(&sb);
+	if (!cf_str_bytes(L.u, A_.t0[n], A_.t1[n], &sb))
+		refuse("a string literal with a prefix or an escape not known");
+	*len = (uint32_t)sb.n + 1;
+	sb_putc(&sb, 0);
+	return sb.p;
+}
+
+/* a string literal is an object of its own in the data */
+static uint64_t
+string_addr(uint32_t n)
+{
+	if (L.stroff[n] == NOOFF) {
+		uint32_t len;
+		const char *s = string(n, &len);
+
+		L.stroff[n] = data_room(len, 1);
+		memcpy(L.data + L.stroff[n], s, len);
+	}
+	return L.base + 8ull * L.codewords + L.stroff[n];
+}
+
+/* an array of characters from a string literal: its bytes, to at most the
+ * array's size (the final 0 has no place in char a[3] = "abc") */
+static const char *
+string_init(uint32_t t, uint32_t n, uint32_t *len)
+{
+	const char *s = string(n, len);
+
+	if (CT.size[ct_unqual(CT.base[t])] != 1)
+		refuse("a string literal for an array that is not of characters");
+	if (CT.count[t] >= 0 && *len > (uint32_t)CT.count[t]) {
+		if (*len - 1 > (uint32_t)CT.count[t])
+			refuse("a string literal longer than its array");
+		*len = (uint32_t)CT.count[t];
+	}
+	return s;
+}
+
 static uint64_t
 data_addr(uint32_t s)
 {
@@ -422,6 +484,13 @@ init_data(uint32_t t, uint32_t n, uint32_t off)
 				refuse("more than one initialiser of a scalar");
 			}
 		}
+		return;
+	}
+	if (CT.kind[t] == CT_ARRAY && A_.kind[n] == CA_STR) {
+		uint32_t len;
+		const char *s = string_init(t, n, &len);
+
+		memcpy(L.data + off, s, len);
 		return;
 	}
 	if (tw(t, NULL) < 0 || CT.kind[t] == CT_ARRAY)
@@ -473,6 +542,9 @@ addr(uint32_t n, int d)
 		break;
 	case CA_DEREF:
 		gen(A_.a[n], d);
+		return;
+	case CA_STR:
+		address(R(d), string_addr(n));
 		return;
 	case CA_INDEX: {
 		uint32_t a = A_.a[n], b = A_.b[n], size;
@@ -804,7 +876,8 @@ gen(uint32_t n, int d)
 		move(R(d), k == CA_PREINC || k == CA_PREDEC ? R(d + 3) : R(d + 1));
 		return;
 	case CA_STR:
-		refuse("a string literal");
+		addr(n, d);
+		return;
 	case CA_FNUM:
 		refuse("a floating constant");
 	}
@@ -846,6 +919,16 @@ init_local(uint32_t t, uint32_t n, int64_t off)
 		}
 		return;
 	}
+	if (CT.kind[t] == CT_ARRAY && A_.kind[n] == CA_STR) {
+		uint32_t len;
+		const char *s = string_init(t, n, &len);
+
+		for (i = 0; i < len; i++) {
+			imm32(O_LI, R(0), (unsigned char)s[i]);
+			mem(O_ST, 0, R(0), R_SP, off + i);
+		}
+		return;
+	}
 	if (CT.kind[t] == CT_ARRAY || tw(t, NULL) < 0)
 		refuse("an initialiser of an aggregate without braces");
 	gen(n, 0);
@@ -869,7 +952,7 @@ decl(uint32_t n)
 	L.symoff[s] = frame_alloc(objsize(t, "an object"), CT.align[ct_unqual(t)]);
 	if (init == 0)
 		return;
-	if (A_.kind[init] == CA_INIT) {
+	if (A_.kind[init] == CA_INIT || A_.kind[init] == CA_STR) {
 		/* the members with no initialiser are zero */
 		uint32_t size = CT.size[ct_unqual(t)], at = 0;
 
@@ -1158,6 +1241,9 @@ cc_lower(struct cf_unit *u, const struct cc_target *tg, uint64_t base,
 		L.symoff[i] = NOOFF;
 	L.fnlab = xcalloc(S_.n + 1, sizeof *L.fnlab);
 	L.caselab = xcalloc(A_.n + 1, sizeof *L.caselab);
+	L.stroff = xmalloc((A_.n + 1) * sizeof *L.stroff);
+	for (i = 0; i <= A_.n; i++)
+		L.stroff[i] = NOOFF;
 	for (k = 0; k < A_.d[0]; k++)
 		if (A_.kind[A_.lst[u->top + k]] == CA_FUNC)
 			nfn++;

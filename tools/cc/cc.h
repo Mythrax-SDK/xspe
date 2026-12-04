@@ -243,6 +243,9 @@ uint32_t ca_new(struct cf_ast *A, int kind);
 int cf_span(const struct cf_unit *u, uint32_t node, uint32_t *from,
     uint32_t *to);
 
+/* the bytes of a string literal's tokens, escapes done, no final 0: 0 if
+ * it has a prefix other than u8 or an escape not known */
+int cf_str_bytes(const struct cf_unit *u, uint32_t t0, uint32_t t1, struct sbuf *b);
 /* a constant integer expression's value: 0 if n is not one */
 int cf_const_int(struct cf_unit *u, uint32_t n, int64_t *v);
 

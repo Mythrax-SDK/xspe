@@ -93,6 +93,19 @@ twice(int32_t (*f)(int32_t), int32_t v)
 	return f(f(v));
 }
 
+static uint32_t
+length(const char *s)
+{
+	uint32_t n = 0;
+
+	while (*s++)
+		n++;
+	return n;
+}
+
+static const char msg[] = "x\x41\101\0z";
+static char three[3] = "abc";
+
 static int32_t
 next(void)
 {
@@ -110,6 +123,7 @@ check(uint32_t k)
 	int16_t ss = -300;
 	int32_t i, n;
 	_Bool flag;
+	char buf[8] = "ab\n";
 
 	switch (k) {
 	case 0: return sum(table, 4);
@@ -144,6 +158,8 @@ check(uint32_t k)
 	case 29: return (uint64_t)(counter, sc * ss);
 	case 30: return (uint64_t)(int16_t)40000 + (uint64_t)(uint32_t)-1 + (int8_t)uc;
 	case 31: return 0x8000000000000000 / 3 + (uint64_t)((int64_t)-9000000000 / 7);
+	case 32: return length("hello, \"C\"\t!") * 100000 + length(buf) * 10000 + sizeof msg * 1000 +
+	    (uint64_t)msg[1] + "abc"[2] + sizeof "a\\b" * 100 + (uint64_t)three[2] + (uint64_t)buf[7];
 	}
 	return 0xDEAD;
 }

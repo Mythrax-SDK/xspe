@@ -75,7 +75,7 @@ a wider one). A value of type `bool` is 0 or 1 in 8 bits.
 
 `lower.c` refuses, with a message that names the function and the reason:
 floating types, a struct or union as a value (assigned, passed or returned),
-bit-fields, string literals, `goto` and labels, variable arguments, more than
+bit-fields, a string literal with a prefix (`L""`), `goto` and labels, variable arguments, more than
 8 arguments, a designator in an initialiser, braces left out of a nested
 initialiser, an initialiser of a static object that is not an integer constant
 (so no address), a function or object that another unit defines, a frame
