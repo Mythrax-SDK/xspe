@@ -7,7 +7,7 @@
 # memory map, src/isa/mips/bus.lisp, which XSPE_MIPS then holds).
 if(XSPE_MACHINE STREQUAL "ps2")
 set(ps2_t ${CMAKE_CURRENT_LIST_DIR})
-set(ps2_files ${XSPE_CORE} ${XSPE_LIB} ${XSPE_MIPS} ${XSPE_GS} ${XSPE_VU} ${XSPE_RCNT} ${XSPE_PS2})
+set(ps2_files ${XSPE_CORE} ${XSPE_LIB} ${XSPE_MIPS} ${XSPE_GS} ${XSPE_VU} ${XSPE_RCNT} ${XSPE_SPU2} ${XSPE_PS2})
 # lowered: the evaluator is too slow for programs of thousands of instructions
 xspe_lower_test(ps2_kern ${ps2_files} ${ps2_t}/kern.lisp)
 # FILEIO's writes: the TTY's descriptors print, a disc file takes none (#121)

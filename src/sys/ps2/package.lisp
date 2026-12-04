@@ -6,7 +6,7 @@
 ;;;; loader and the binary's entry.
 
 (defpackage :sys.ps2
-  (:use :cl :core :lib :isa.mips :isa.gs :dev.rcnt)
+  (:use :cl :core :lib :isa.mips :isa.gs :dev.rcnt :dev.spu2)
   (:export
     ;; the machine (mem.lisp ... dmac.lisp)
     #:*ee* #:*gsm* #:ps2-reset #:ee-cycles #:*ee-cycles* #:*vblanks*

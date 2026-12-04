@@ -61,7 +61,7 @@
   (let ((w +rcnt-never+))
     (declare (type (unsigned-byte 64) w))
     (dotimes (i 6) (setq w (min w (aref *icnt-event* i))))
-    (setq *icnt-next* w))
+    (setq *icnt-next* (min w *spu2-event*)))
   nil)
 
 (defun icnt-sync (i)
@@ -90,6 +90,7 @@
     (when (<= (aref *icnt-event* i) *iop-cycles*)
       (icnt-sync i)
       (icnt-schedule i)))
+  (when (<= *spu2-event* *iop-cycles*) (iop-spu2-sync))
   nil)
 
 (defun icnt-index (p)

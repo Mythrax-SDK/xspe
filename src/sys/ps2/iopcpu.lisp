@@ -114,8 +114,12 @@
     (cond ((/= f 0) (case bits (8 (mem-read 8 f)) (16 (bswap 16 (mem-read 16 f))) (t (bswap 32 (mem-read 32 f)))))
           ((and (>= p #x1F801000) (< p #x1F810000))
            (ldb (byte bits (* 8 (logand p 3))) (iop-io-read32 (logand p #xFFFFFFFC))))
-          ;; outside the RAM and the registers described (the SPU2's at #x1F900000, for one): said and counted as a
-          ;; register not modelled
+          ((and (>= p #x1F900000) (< p #x1F900800))
+           (case bits
+             (16 (iop-spu2-read16 (- p #x1F900000)))
+             (8 (ldb (byte 8 (* 8 (logand p 1))) (iop-spu2-read16 (- (logand p #xFFFFFFFE) #x1F900000))))
+             (t (logior (iop-spu2-read16 (- p #x1F900000)) (ash (iop-spu2-read16 (- (+ p 2) #x1F900000)) 16)))))
+          ;; outside the RAM and the registers described: said and counted as a register not modelled
           (t (iop-io-unmodelled p 0) 0))))
 
 (defun iop-bus-write (bits va v)
@@ -131,6 +135,13 @@
                (iop-io-write32 p v)
                (let* ((a (logand p #xFFFFFFFC)) (sh (* 8 (logand p 3))))
                  (iop-io-write32 a (dpb (ldb (byte bits 0) v) (byte bits sh) (iop-io-read32 a))))))
+          ((and (>= p #x1F900000) (< p #x1F900800))
+           (case bits
+             (16 (iop-spu2-write16 (- p #x1F900000) v))
+             (8 (let* ((a (- (logand p #xFFFFFFFE) #x1F900000)) (old (iop-spu2-read16 a)))
+                  (iop-spu2-write16 a (dpb (logand v #xFF) (byte 8 (* 8 (logand p 1))) old))))
+             (t (iop-spu2-write16 (- p #x1F900000) (logand v #xFFFF))
+                (iop-spu2-write16 (- (+ p 2) #x1F900000) (ash v -16)))))
           (t (iop-io-unmodelled p 1))))
   nil)
 
@@ -218,6 +229,8 @@
   (when (and (logbitp 24 v) (= (logand i 3) 2) (/= i 30) (< i 64))
     (let ((ch (if (< i 32) (ash i -2) (+ 7 (ash (- i 32) -2)))))
       (case ch
+        (4 (iop-spu2-dma 0))
+        (7 (iop-spu2-dma 1))
         (11 (sio2-dma-in))
         (12 (sio2-dma-out))
         (t (unless (logbitp ch *iop-dma-said*)
@@ -467,6 +480,7 @@
   (dotimes (i 48) (setf (aref *iop-intr-func* i) 0))
   (icnt-reset)
   (sio2-reset)
+  (iop-spu2-reset)
   ;; the exception vector, #x80000080: j #x1000; nop
   (iop-bus-write 32 #x80 (logior #x08000000 (ash +iop-trap-exception+ -2)))
   (iop-bus-write 32 #x84 0)
