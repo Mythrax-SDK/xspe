@@ -2,7 +2,7 @@
 ;;;; SPDX-License-Identifier: GPL-3.0-or-later
 ;;;;
 ;;;; The bitcode is ours: this file and README.md are its specification.
-;;;; It is what tools/cc lowers C to, after C's types are gone: a value is
+;;;; It is what tools/xcc lowers C to, after C's types are gone: a value is
 ;;;; an integer of 8, 16, 32 or 64 bits (a pointer is the target's
 ;;;; integer), a struct is offsets, a bit-field is shifts and masks.
 ;;;;
@@ -11,7 +11,7 @@
 ;;;; instruction of width W reads the low W bits of its sources and writes
 ;;;; a result below 2^W. Three registers have a use the instructions know
 ;;;; (flow.lisp): r254 takes the return address of a call. The stack and
-;;;; frame pointers (r255, r253) are tools/cc's convention only.
+;;;; frame pointers (r255, r253) are tools/xcc's convention only.
 ;;;;
 ;;;; An instruction is one 64-bit little-endian word, MSB first:
 ;;;;
@@ -27,7 +27,7 @@
 (in-package :isa.cbc)
 
 (defisa cbc :width 64 :endian :little :state cbc
-  :doc "the C bitcode: what tools/cc lowers C to (src/isa/cbc/README.md)")
+  :doc "the C bitcode: what tools/xcc lowers C to (src/isa/cbc/README.md)")
 
 (defstruct (cbc (:conc-name cbc-))
   (r (make-array 256 :element-type '(unsigned-byte 64) :initial-element 0)

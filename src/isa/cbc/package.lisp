@@ -1,4 +1,4 @@
-;;;; package.lisp - the ISA.CBC package: the C bitcode, what tools/cc lowers C to; exports its state contract.
+;;;; package.lisp - the ISA.CBC package: the C bitcode, what tools/xcc lowers C to; exports its state contract.
 ;;;; SPDX-License-Identifier: GPL-3.0-or-later
 
 (defpackage :isa.cbc

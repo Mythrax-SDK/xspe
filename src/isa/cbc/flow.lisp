@@ -4,7 +4,7 @@
 ;;;; A target is the branch's own address plus a signed 32-bit offset in
 ;;;; bytes, a multiple of 8. A call leaves the address of the instruction
 ;;;; after it in r254; a function returns with jr 254 once it has put back
-;;;; what it saved. Where arguments and results go is tools/cc's convention
+;;;; what it saved. Where arguments and results go is tools/xcc's convention
 ;;;; (README.md), not the instructions'.
 
 (in-package :isa.cbc)
