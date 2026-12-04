@@ -1,0 +1,67 @@
+add8 255 + 5                       0000000000000004
+add32 -1 + 5                       0000000000000004
+add64                              2468ACF121579BDE
+sub16 5 - 65535                    0000000000000006
+sub64 0 - 5                        FFFFFFFFFFFFFFFB
+mul32 #x90ABCDEF squared           00000000A2F2A521
+mul8 128 * 5                       0000000000000080
+divu32 4294967295 / 5              0000000033333333
+divs32 -1 / 5                      0000000000000000
+divs32 -7 / 5                      00000000FFFFFFFF
+rems32 -7 % 5                      00000000FFFFFFFE
+remu32 4294967289 % 5              0000000000000004
+divs32 INT_MIN / -1                0000000080000000
+rems32 INT_MIN % -1                0000000000000000
+divu64 by 0: the exception         0000000000000002
+divu64 by 0: rd kept               000000000000004D
+rems8 by 0: the exception          0000000000000002
+divu8 by 256: the exception        0000000000000002
+divu16 256 / 5                     0000000000000033
+and16                              000000000000CDEF
+or64                               0000000080000005
+xor8 #xEF ^ #xFF                   0000000000000010
+shl32 5 << (70 mod 32)             0000000000000140
+shl64 5 << (70 mod 64)             0000000000000140
+shl8 128 << 5                      0000000000000000
+shru32 2^31 >> 5                   0000000004000000
+shrs32 INT_MIN >> 5                00000000FC000000
+shrs8 -128 >> 5                    00000000000000FC
+shrs64 2^31 >> 5: positive         0000000004000000
+eq8 #xFF == #xEF                   0000000000000000
+eq8 #xFF == #x1FF                  0000000000000001
+ne64                               0000000000000001
+ltu32 5 < 4294967295               0000000000000001
+lts32 5 < -1                       0000000000000000
+lts32 INT_MIN < 0                  0000000000000001
+lts64 2^31 < 0                     0000000000000000
+leu8 128 <= 128                    0000000000000001
+les8 5 <= -128                     0000000000000000
+zext8                              00000000000000EF
+sext8 #xEF                         FFFFFFFFFFFFFFEF
+sext16 5                           0000000000000005
+sext32 2^31                        FFFFFFFF80000000
+zext64: a move                     1234567890ABCDEF
+li -2                              FFFFFFFFFFFFFFFE
+lih over li                        12345678FFFFFFFE
+li 2^31 - 1                        000000007FFFFFFF
+addi 5 + -32768                    FFFFFFFFFFFF8005
+st64: byte at #x1FF8               00000000000000EF
+st64: byte at #x1FFF               0000000000000012
+ld64 -8(r16)                       1234567890ABCDEF
+ld16 -6(r16)                       00000000000090AB
+ld32 after st8 at -7               0000000090ABFFEF
+br -16                             0000000000000FF0
+bnz taken                          0000000000001040
+bnz not taken                      0000000000001008
+bz taken                           0000000000001040
+call: npc                          0000000000001320
+call: r254                         0000000000001008
+callr: npc                         0000000000004000
+jr 254: a return                   0000000000001008
+callr 254: npc                     0000000000005000
+callr 254: r254                    0000000000001008
+halt                               0000000000000003
+a register number above 255        0000000000000001
+opcode #xFF                        0000000000000001
+0 wrong
+[exit 0]
