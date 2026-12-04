@@ -2711,6 +2711,13 @@ stmt(void)
 }
 
 int
+cf_const_int(struct cf_unit *u, uint32_t n, int64_t *v)
+{
+	PS.u = u;
+	return const_int(n, v);
+}
+
+int
 cf_parse(struct cf_unit *u)
 {
 	uint32_t mk, cnt, nfn = 0;
